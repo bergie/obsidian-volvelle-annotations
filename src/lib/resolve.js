@@ -5,13 +5,15 @@
  * carries `offset` is verified by slicing the byte range and comparing
  * normalize(slice) to normalize(anchor) — O(1).
  * Fallback: search the normalized document stream for normalize(anchor),
- * scoring candidates against normalize(prefix)/normalize(suffix).
+ * scoring candidates against normalize(prefix)/normalize(suffix), then map
+ * the matched normalized span back to raw byte offsets through the
+ * normalization offset map (so anchors survive line breaks and markup).
  * Records whose anchor matches nothing resolve flagged `[unanchored]`,
  * retained and never dropped.
  */
 
-import { fnv1a64Bytes, fnv1a64 } from './hash.js';
-import { normalize, bytesFromText } from './normalize.js';
+import { fnv1a64, fnv1a64Bytes } from "./hash.js";
+import { bytesFromText, normalize, normalizeWithMap } from "./normalize.js";
 
 /**
  * Compute the doc_hash of a raw source byte stream (§11.3).
@@ -58,7 +60,7 @@ export function computeOffsetField(plain, anchor) {
  * @typedef {Object} ResolvedSpan
  * @property {string} id
  * @property {number} start - Byte offset in the source.
- * @property {number} length - Byte length of the anchor.
+ * @property {number} length - Byte length of the anchor span.
  * @property {'fast' | 'fallback' | 'unanchored'} via - Resolution path taken.
  * @property {AnnotationRecord} record
  */
@@ -74,55 +76,51 @@ export function computeOffsetField(plain, anchor) {
  */
 export function resolveAnnotation(rec, docBytes, currentDocHash) {
 	/** @type {ResolvedSpan} */
-	const unanchored = { id: rec.id, start: -1, length: 0, via: 'unanchored', record: rec };
+	const unanchored = {
+		id: rec.id,
+		start: -1,
+		length: 0,
+		via: "unanchored",
+		record: rec,
+	};
 	if (!rec.anchor) return unanchored;
 
 	const docText = new TextDecoder().decode(docBytes);
 	const normAnchor = normalize(rec.anchor);
+	if (!normAnchor) return unanchored;
 
 	if (rec.doc_hash && rec.offset && rec.doc_hash === currentDocHash) {
 		// Fast path: O(1) slice verification
-		const [startStr, lengthStr] = rec.offset.split(',');
+		const [startStr, lengthStr] = rec.offset.split(",");
 		const start = Number.parseInt(startStr, 10);
 		const length = Number.parseInt(lengthStr, 10);
-		if (Number.isFinite(start) && Number.isFinite(length) && start + length <= docBytes.length) {
-			const slice = new TextDecoder().decode(docBytes.subarray(start, start + length));
+		if (
+			Number.isFinite(start) &&
+			Number.isFinite(length) &&
+			start >= 0 &&
+			start + length <= docBytes.length
+		) {
+			const slice = new TextDecoder().decode(
+				docBytes.subarray(start, start + length),
+			);
 			if (normalize(slice) === normAnchor) {
-				return { id: rec.id, start, length, via: 'fast', record: rec };
+				return { id: rec.id, start, length, via: "fast", record: rec };
 			}
 		}
 	}
 
-	// Fallback: search the normalized document stream, scoring candidates
-	// against prefix/suffix context (§11.6).
-	const normDoc = normalize(docText);
+	// Fallback: normalized-stream search + context scoring.
+	const { text: normDoc, offsets } = normalizeWithMap(docText);
 	const match = findInNormalized(normDoc, normAnchor, rec.prefix, rec.suffix);
 	if (match === null) return unanchored;
 
-	// The fallback returns an index into the *normalized* stream. Map it back
-	// to a byte offset in the raw stream using the raw anchor search from the
-	// matched normalized location. Straightforward approach: search the raw
-	// text for rec.anchor near the normalized match's proportional location.
-	const proportion = normDoc.length > 0 ? match.start / normDoc.length : 0;
-	const rawAnchorIdx = docText.indexOf(rec.anchor, Math.floor(proportion * docText.length));
-	if (rawAnchorIdx === -1) {
-		const rawAnchorIdx2 = docText.indexOf(rec.anchor);
-		if (rawAnchorIdx2 === -1) return unanchored;
-		const start2 = bytesFromText(docText.slice(0, rawAnchorIdx2)).length;
-		return {
-			id: rec.id,
-			start: start2,
-			length: bytesFromText(rec.anchor).length,
-			via: 'fallback',
-			record: rec,
-		};
-	}
-	const start = bytesFromText(docText.slice(0, rawAnchorIdx)).length;
+	const start = offsets[match.start];
+	const end = offsets[match.end]; // byte offset just past the matched span
 	return {
 		id: rec.id,
 		start,
-		length: bytesFromText(rec.anchor).length,
-		via: 'fallback',
+		length: end - start,
+		via: "fallback",
 		record: rec,
 	};
 }
@@ -130,42 +128,47 @@ export function resolveAnnotation(rec, docBytes, currentDocHash) {
 /**
  * Find normalized anchor inside a normalized document. When the anchor is
  * ambiguous (appears multiple times), score candidates by comparing
- * normalized prefix/suffix context around each occurrence.
+ * normalized prefix/suffix context around each occurrence; the best score
+ * wins, and without any context the first occurrence wins.
  *
  * @param {string} normDoc - Whole document, normalized.
  * @param {string} normAnchor - Anchor, normalized.
- * @param {string} [prefix] - Normalized context before.
- * @param {string} [suffix] - Normalized context after.
- * @returns {{ start: number, end: number } | null} Indices into `normDoc`.
+ * @param {string} [prefix] - Context before the anchor (raw text, normalized here).
+ * @param {string} [suffix] - Context after the anchor (raw text, normalized here).
+ * @returns {{ start: number, end: number } | null} Indices into `normDoc`;
+ *   `end` is exclusive.
  */
 export function findInNormalized(normDoc, normAnchor, prefix, suffix) {
 	if (!normAnchor) return null;
+	// Matching and context scoring are case-insensitive: normalized anchors
+	// survive edition differences that change capitalization.
+	const doc = normDoc.toLowerCase();
+	const needle = normAnchor.toLowerCase();
+	const normPrefix = prefix ? normalize(prefix).toLowerCase() : null;
+	const normSuffix = suffix ? normalize(suffix).toLowerCase() : null;
 	/** @type {{ start: number, end: number, score: number } | null} */
 	let best = null;
 	let from = 0;
 	for (;;) {
-		const idx = normDoc.indexOf(normAnchor, from);
+		const idx = doc.indexOf(needle, from);
 		if (idx === -1) break;
-		const end = idx + normAnchor.length;
+		const end = idx + needle.length;
 		let score = 0;
-		if (prefix) {
-			const normPrefix = normalize(prefix);
-			const ctxBefore = normDoc.slice(Math.max(0, idx - normPrefix.length), idx).trim();
+		if (normPrefix) {
+			const ctxBefore = doc
+				.slice(Math.max(0, idx - normPrefix.length), idx)
+				.trim();
 			if (ctxBefore === normPrefix) score += 1;
 		}
-		if (suffix) {
-			const normSuffix = normalize(suffix);
-			const ctxAfter = normDoc.slice(end, end + normSuffix.length).trim();
+		if (normSuffix) {
+			const ctxAfter = doc.slice(end, end + normSuffix.length).trim();
 			if (ctxAfter === normSuffix) score += 1;
 		}
 		if (!best || score > best.score) {
+			// Highest context score wins; indexOf finds earliest first.
 			best = { start: idx, end, score };
 		}
 		from = end;
-		if (prefix === undefined && suffix === undefined) {
-			// No context to disambiguate - first occurrence wins.
-			break;
-		}
 	}
 	return best ? { start: best.start, end: best.end } : null;
 }
@@ -191,32 +194,30 @@ export function resolveAnnotations(records, docBytes) {
  * @param {string} anchorPlain - Already-normalized anchor text or created timestamp.
  * @returns {string}
  */
-export { annotationId as deriveId } from './hash.js';
+export { annotationId as deriveId } from "./hash.js";
 
 /**
- * Compute the `doc_hash` and `offset` fields for a given anchor on a given
- * plain text source. Used by the composer when writing new records (§11.8).
+ * Compute the composer fields (§11.8) for a captured anchor: normalized
+ * anchor, UTF-8 byte `offset`, `prefix`/`suffix` context (16-24 chars), and
+ * `doc_hash` of the raw source.
  *
- * @param {string} workUri
  * @param {string} rawSourceText
  * @param {string} anchorRaw - The raw anchor text as captured by the user.
- * @returns {{ doc_hash: string, offset: string, anchor: string, normalized: string }}
+ * @returns {{ doc_hash: string, offset: string, anchor: string, normalized: string, prefix: string, suffix: string }}
  */
-export function computeAnchorFields(workUri, rawSourceText, anchorRaw) {
+export function computeAnchorFields(rawSourceText, anchorRaw) {
 	const idx = rawSourceText.indexOf(anchorRaw);
-	const before = idx === -1 ? '' : rawSourceText.slice(0, idx);
-	const after = idx === -1 ? '' : rawSourceText.slice(idx + anchorRaw.length);
+	const before = idx === -1 ? "" : rawSourceText.slice(0, idx);
+	const after = idx === -1 ? "" : rawSourceText.slice(idx + anchorRaw.length);
 	const prefix = normalize(before).slice(-24);
 	const suffix = normalize(after).slice(0, 24);
 	const offset = computeOffsetField(rawSourceText, anchorRaw);
 	return {
-		doc_hash: fnv1a64(bytesFromText(rawSourceText)),
-		offset: offset ?? '',
+		doc_hash: fnv1a64(rawSourceText),
+		offset: offset ?? "",
 		anchor: anchorRaw,
 		normalized: normalize(anchorRaw),
 		prefix,
 		suffix,
-		id: '',
-		work: workUri,
 	};
 }

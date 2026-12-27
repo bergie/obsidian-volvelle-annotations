@@ -18,19 +18,19 @@ export function parseRecfile(text) {
 	/** @type {Record<string, string> | null} */
 	let current = null;
 
-	for (const rawLine of text.split('\n')) {
+	for (const rawLine of text.split("\n")) {
 		const line = rawLine.trimEnd();
-		if (line === '' || line === '\r') {
+		if (line === "" || line === "\r") {
 			current = null; // record separator
 			continue;
 		}
-		if (line.startsWith('#')) continue; // comment
-		if (line.startsWith('%rec:')) {
-			result.descriptor = line.slice('%rec:'.length).trim();
+		if (line.startsWith("#")) continue; // comment
+		if (line.startsWith("%rec:")) {
+			result.descriptor = line.slice("%rec:".length).trim();
 			continue;
 		}
 
-		const sep = line.indexOf(':');
+		const sep = line.indexOf(":");
 		if (sep === -1) continue; // malformed: skip stray line
 		const key = line.slice(0, sep);
 		if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) continue; // malformed: skip
@@ -60,7 +60,7 @@ export function serializeRecfile(records, descriptor) {
 	}
 	for (const record of records) {
 		const lines = Object.entries(record).map(([k, v]) => `${k}: ${v}`);
-		blocks.push(lines.join('\n'));
+		blocks.push(lines.join("\n"));
 	}
-	return blocks.join('\n\n') + '\n';
+	return `${blocks.join("\n\n")}\n`;
 }

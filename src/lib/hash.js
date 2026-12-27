@@ -6,7 +6,7 @@
  * no BigInt-free 64-bit multiply; here BigInt precision is fine for hosts.
  */
 
-import { bytesFromText } from './normalize.js';
+import { bytesFromText } from "./normalize.js";
 
 const MASK64 = (1n << 64n) - 1n;
 
@@ -20,7 +20,7 @@ export function fnv1a64Bytes(bytes) {
 		hash ^= BigInt(byte);
 		hash = (hash * 0x100000001b3n) & MASK64;
 	}
-	return hash.toString(16).padStart(16, '0');
+	return hash.toString(16).padStart(16, "0");
 }
 
 /**
@@ -43,7 +43,7 @@ export function fnv1a64(text) {
  * @returns {string}
  */
 export function annotationId(workUri, anchorText) {
-	return 'h-' + fnv1a64(workUri + '\0' + anchorText);
+	return `h-${fnv1a64(`${workUri}\0${anchorText}`)}`;
 }
 
 /**
@@ -55,7 +55,7 @@ export function annotationId(workUri, anchorText) {
  */
 export function agentId(now = new Date(), seq = 0) {
 	const y = now.getFullYear();
-	const m = String(now.getMonth() + 1).padStart(2, '0');
-	const d = String(now.getDate()).padStart(2, '0');
+	const m = String(now.getMonth() + 1).padStart(2, "0");
+	const d = String(now.getDate()).padStart(2, "0");
 	return `m-${y}${m}${d}-${seq}`;
 }

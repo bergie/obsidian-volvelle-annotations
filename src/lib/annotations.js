@@ -10,32 +10,33 @@
  * @type {Record<string, 'required' | 'optional'>}
  */
 export const SCHEMA_FIELDS = {
-	id: 'required',
-	author: 'optional',
-	run_id: 'optional',
-	created: 'required',
-	section: 'optional',
-	doc_hash: 'optional',
-	offset: 'optional',
-	prefix: 'optional',
-	anchor: 'optional',
-	kind: 'required',
-	reply_to: 'optional',
-	target2: 'optional',
-	scope: 'optional',
-	body: 'optional',
+	id: "required",
+	author: "optional",
+	run_id: "optional",
+	created: "required",
+	section: "optional",
+	doc_hash: "optional",
+	offset: "optional",
+	prefix: "optional",
+	anchor: "optional",
+	suffix: "optional",
+	kind: "required",
+	reply_to: "optional",
+	target2: "optional",
+	scope: "optional",
+	body: "optional",
 };
 
 /** Epistemic kind tokens (§11.5). @type {string[]} */
 export const KINDS = [
-	'highlight',
-	'comment',
-	'gloss',
-	'claim',
-	'contra',
-	'question',
-	'link',
-	'reply',
+	"highlight",
+	"comment",
+	"gloss",
+	"claim",
+	"contra",
+	"question",
+	"link",
+	"reply",
 ];
 
 /**
@@ -48,21 +49,21 @@ export const KINDS = [
 export function validateAnnotation(rec) {
 	/** @type {string[]} */
 	const problems = [];
-	if (!rec.id) problems.push('missing required field: id');
+	if (!rec.id) problems.push("missing required field: id");
 	if (rec.id && !/^(h-|m-)[0-9a-fA-F-]*$|^m-\d{8}-\d+$/.test(rec.id)) {
 		problems.push(`malformed id: ${rec.id}`);
 	}
-	if (!rec.created) problems.push('missing required field: created');
+	if (!rec.created) problems.push("missing required field: created");
 	if (!rec.kind) {
-		problems.push('missing required field: kind');
+		problems.push("missing required field: kind");
 	} else if (!KINDS.includes(rec.kind)) {
 		problems.push(`unknown kind: ${rec.kind}`);
 	}
-	if (rec.reply_to && !rec.target2 && rec.kind !== 'reply') {
-		problems.push('reply_to without kind: reply is ambiguous');
+	if (rec.reply_to && !rec.target2 && rec.kind !== "reply") {
+		problems.push("reply_to without kind: reply is ambiguous");
 	}
-	if (rec.kind === 'link' && !rec.target2) {
-		problems.push('kind: link requires target2');
+	if (rec.kind === "link" && !rec.target2) {
+		problems.push("kind: link requires target2");
 	}
 	return problems;
 }
@@ -87,7 +88,15 @@ export function serializeAnnotationSidecar(header, annotations) {
 	for (const rec of annotations) {
 		blocks.push(rec);
 	}
-	return '%rec: Annotation\n\n' + blocks
-		.map((block) => Object.entries(block).map(([k, v]) => `${k}: ${v}`).join('\n'))
-		.join('\n\n') + '\n';
+	return (
+		"%rec: Annotation\n\n" +
+		blocks
+			.map((block) =>
+				Object.entries(block)
+					.map(([k, v]) => `${k}: ${v}`)
+					.join("\n"),
+			)
+			.join("\n\n") +
+		"\n"
+	);
 }

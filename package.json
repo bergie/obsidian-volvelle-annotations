@@ -16,5 +16,8 @@
     "obsidian": "^1.9.12",
     "typescript": "^5.9.0",
     "@types/node": "^24.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
   }
 }
