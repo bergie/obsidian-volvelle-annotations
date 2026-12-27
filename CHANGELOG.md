@@ -17,3 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - §11.4 annotation record schema validation and sidecar serialization (`lib/annotations.js`), §11.5 kind taxonomy with inline SVG gutter glyphs (`lib/kinds.js`), byte/char position mapping (`lib/positions.js`), mirrored sidecar path mapping and idempotent record upsert (`lib/sidecar.js`).
 - Obsidian plugin: CodeMirror 6 decoration layer (solid underline human, dotted underline + mono face agent marginalia, gutter glyph column), annotation composer modal with one-click kind selector, floating pop-up cards, annotations index sidebar, settings tab (`plugins/annotations/`: `src/main.js`, `src/decorations.js`, `src/composer.js`, `src/popup.js`, `src/index-view.js`).
 - Smoketests for all pure library modules (`test/`), `make check` JSDoc type-checking, `make lint`, esbuild bundling through `make main.js`.
+
+### Fixed
+
+- The esbuild bundle inlined `@codemirror/state` and `@codemirror/view`. Obsidian already runs its own CodeMirror instance, so the plugin's `StateField`/`StateEffect` objects failed the editor's `instanceof` checks and every note failed to open (Unrecognized extension value in extension set). All `@codemirror/*` and `@lezer/*` packages are now external, per the Obsidian sample plugin build.

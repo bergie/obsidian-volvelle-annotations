@@ -18,7 +18,12 @@ all: $(PLUG)/main.js
 
 $(PLUG)/main.js: $(UI) $(LIB) node_modules/.install-stamp
 	$(BIN)/esbuild $(PLUG)/src/main.js --bundle --outfile=$@ \
-		--format=cjs --platform=browser --charset=utf8 --external:obsidian
+		--format=cjs --platform=browser --charset=utf8 \
+		--external:obsidian --external:electron \
+		--external:@codemirror/state --external:@codemirror/view \
+		--external:@codemirror/language --external:@codemirror/commands \
+		--external:@codemirror/search --external:@codemirror/autocomplete \
+		--external:@lezer/common --external:@lezer/highlight --external:@lezer/lr
 
 node_modules/.install-stamp: package.json
 	npm install --no-audit --no-fund
