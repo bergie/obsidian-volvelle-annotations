@@ -1,12 +1,7 @@
-// Smoketests for src/lib/hash.js (FNV-1a 64-bit, §11.3 ids)
+// Smoketests for lib/hash.js (FNV-1a 64-bit, §11.3 ids)
 
 import assert from "node:assert/strict";
-import {
-	agentId,
-	annotationId,
-	fnv1a64,
-	fnv1a64Bytes,
-} from "../src/lib/hash.js";
+import { agentId, annotationId, fnv1a64, fnv1a64Bytes } from "../lib/hash.js";
 
 let n = 0;
 /** @param {string} name @param {() => void} fn */

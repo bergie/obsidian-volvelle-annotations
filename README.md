@@ -72,15 +72,15 @@ Click a highlighted span to open a pop-up card with the body, author, and date. 
 
 ## Development
 
-The source is plain ES2022 JavaScript with inline JSDoc type annotations. There is no TypeScript transpile step. The plugin bundles with esbuild.
+The source is plain ES2022 JavaScript with inline JSDoc type annotations. There is no TypeScript transpile step. The plugin bundles with esbuild. The shared pure modules live in `lib/` at the repository root. Plugin code lives in `plugins/annotations/`.
 
-* `make main.js`: build the plugin bundle to `main.js`
+* `make plugins/annotations/main.js`: build the plugin bundle
 * `make test`: run the smoketests with `node`
 * `make check`: run the JSDoc type checks with `tsc --checkJs`
 * `make lint`: run [Biome](https://biomejs.dev) checks
 * `make clean`: remove build output
 
-To install the plugin in Obsidian, copy `manifest.json`, `main.js`, and `styles.css` into `.obsidian/plugins/obsidian-volvelle/` in your vault. Then enable the plugin in the community plugins settings.
+To install the plugin in Obsidian, copy `plugins/annotations/manifest.json`, `plugins/annotations/main.js`, and `plugins/annotations/styles.css` into `.obsidian/plugins/obsidian-volvelle/` in your vault. Then enable the plugin in the community plugins settings.
 
 ## License
 

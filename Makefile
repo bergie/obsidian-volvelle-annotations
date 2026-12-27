@@ -1,20 +1,23 @@
 # obsidian-volvelle — POSIX make entry point
-# Targets: main.js (Obsidian plugin bundle), check (tsc --checkJs),
+# Layout: lib/ (shared pure modules), plugins/<name>/ (one Obsidian plugin each)
+# Targets: main.js (annotations plugin bundle), check (tsc --checkJs),
 #          test (node smoketests), lint (biome), clean
 
 NODE ?= node
 BIOME ?= biome
 BIN := node_modules/.bin
 
-SRC := src
+LIB := $(wildcard lib/*.js)
+PLUG := plugins/annotations
+UI := $(wildcard $(PLUG)/src/*.js)
 TESTS := $(wildcard test/test-*.mjs)
 
 .PHONY: all check test lint clean
 
-all: main.js
+all: $(PLUG)/main.js
 
-main.js: $(wildcard $(SRC)/*.js $(SRC)/lib/*.js) node_modules/.install-stamp
-	$(BIN)/esbuild $(SRC)/main.js --bundle --outfile=$@ \
+$(PLUG)/main.js: $(UI) $(LIB) node_modules/.install-stamp
+	$(BIN)/esbuild $(PLUG)/src/main.js --bundle --outfile=$@ \
 		--format=cjs --platform=browser --charset=utf8 --external:obsidian
 
 node_modules/.install-stamp: package.json
@@ -33,7 +36,7 @@ test: node_modules/.install-stamp
 	done
 
 lint:
-	$(BIOME) check --write $(SRC) test
+	$(BIOME) check --write lib $(PLUG)/src test
 
 clean:
-	rm -f main.js
+	rm -f $(PLUG)/main.js

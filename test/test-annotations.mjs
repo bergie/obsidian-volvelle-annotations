@@ -1,4 +1,4 @@
-// Smoketests for src/lib/annotations.js (§11.4 schema, §11.5 kinds)
+// Smoketests for lib/annotations.js (§11.4 schema, §11.5 kinds)
 
 import assert from "node:assert/strict";
 import {
@@ -6,8 +6,8 @@ import {
 	SCHEMA_FIELDS,
 	serializeAnnotationSidecar,
 	validateAnnotation,
-} from "../src/lib/annotations.js";
-import { parseRecfile } from "../src/lib/recfile.js";
+} from "../lib/annotations.js";
+import { parseRecfile } from "../lib/recfile.js";
 
 let n = 0;
 /** @param {string} name @param {() => void} fn */

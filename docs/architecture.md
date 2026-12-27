@@ -5,31 +5,31 @@ This document explains how the plugin stores annotations and how the code layers
 ## Data flow
 
 1. The plugin reads the sidecar layers for the active note: `sys/annotations/...` (user) and `sys/margin/...` (agent marginalia).
-2. The recfile parser (`src/lib/recfile.js`) splits the sidecar into records.
-3. The resolver (`src/lib/resolve.js`) resolves each record against the raw document bytes:
+2. The recfile parser (`lib/recfile.js`) splits the sidecar into records.
+3. The resolver (`lib/resolve.js`) resolves each record against the raw document bytes:
    * Fast path: the record `doc_hash` matches the current file, and the `offset` byte range slices to the anchor. O(1).
-   * Fallback: the plugin normalizes the document with `src/lib/normalize.js` and searches for the normalized anchor. Candidates score against the normalized prefix and suffix context.
-4. Resolved spans map to CodeMirror character positions through the byte map (`src/lib/positions.js`).
-5. The plugin dispatches the spans to the editor through a `StateEffect` (`src/decorations.js`). The decoration layer draws underlines and gutter glyphs.
+   * Fallback: the plugin normalizes the document with `lib/normalize.js` and searches for the normalized anchor. Candidates score against the normalized prefix and suffix context.
+4. Resolved spans map to CodeMirror character positions through the byte map (`lib/positions.js`).
+5. The plugin dispatches the spans to the editor through a `StateEffect` (`plugins/annotations/src/decorations.js`). The decoration layer draws underlines and gutter glyphs.
 6. A document edit remaps stale spans through the change set. The plugin recomputes from the sidecars at the next vault refresh.
 
 ## Module map
 
 | Module | Responsibility |
 | --- | --- |
-| `src/main.js` | Plugin entry: settings, commands, sidecar reads, span dispatch |
-| `src/decorations.js` | CodeMirror 6 decorations, gutter, click events |
-| `src/composer.js` | Annotation composer modal (§11.8) |
-| `src/popup.js` | Floating pop-up cards (§11.7) |
-| `src/index-view.js` | Annotations index sidebar (§11.8) |
-| `src/lib/recfile.js` | Volvelle recfile parser and serializer |
-| `src/lib/hash.js` | FNV-1a 64-bit, annotation and agent ids |
-| `src/lib/normalize.js` | Text normalization with byte-offset map |
-| `src/lib/resolve.js` | Anchor resolution (§11.6) |
-| `src/lib/annotations.js` | §11.4 record schema, validation, sidecar serialization |
-| `src/lib/kinds.js` | §11.5 kind taxonomy and gutter glyph SVGs |
-| `src/lib/positions.js` | UTF-8 byte to char position map |
-| `src/lib/sidecar.js` | Sidecar paths, work URIs, record upsert |
+| `plugins/annotations/src/main.js` | Plugin entry: settings, commands, sidecar reads, span dispatch |
+| `plugins/annotations/src/decorations.js` | CodeMirror 6 decorations, gutter, click events |
+| `plugins/annotations/src/composer.js` | Annotation composer modal (§11.8) |
+| `plugins/annotations/src/popup.js` | Floating pop-up cards (§11.7) |
+| `plugins/annotations/src/index-view.js` | Annotations index sidebar (§11.8) |
+| `lib/recfile.js` | Volvelle recfile parser and serializer |
+| `lib/hash.js` | FNV-1a 64-bit, annotation and agent ids |
+| `lib/normalize.js` | Text normalization with byte-offset map |
+| `lib/resolve.js` | Anchor resolution (§11.6) |
+| `lib/annotations.js` | §11.4 record schema, validation, sidecar serialization |
+| `lib/kinds.js` | §11.5 kind taxonomy and gutter glyph SVGs |
+| `lib/positions.js` | UTF-8 byte to char position map |
+| `lib/sidecar.js` | Sidecar paths, work URIs, record upsert |
 
 ## Sidecar format
 

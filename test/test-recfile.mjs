@@ -1,8 +1,8 @@
-// Smoketests for src/lib/recfile.js — run with plain `node test/test-recfile.mjs`.
+// Smoketests for lib/recfile.js — run with plain `node test/test-recfile.mjs`.
 // Stamp-based TAP-ish output: prints `ok N` / `not ok N` and exits non-zero on failure.
 
 import assert from "node:assert/strict";
-import { parseRecfile, serializeRecfile } from "../src/lib/recfile.js";
+import { parseRecfile, serializeRecfile } from "../lib/recfile.js";
 
 let n = 0;
 /** @param {string} name @param {() => void} fn */

@@ -9,5 +9,5 @@
     "strict": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.js"]
+  "include": ["lib/**/*.js", "plugins/**/*.js"]
 }

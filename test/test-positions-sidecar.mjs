@@ -1,14 +1,14 @@
-// Smoketests for src/lib/positions.js and src/lib/sidecar.js
+// Smoketests for lib/positions.js and lib/sidecar.js
 
 import assert from "node:assert/strict";
-import { createByteMap } from "../src/lib/positions.js";
-import { parseRecfile } from "../src/lib/recfile.js";
+import { createByteMap } from "../lib/positions.js";
+import { parseRecfile } from "../lib/recfile.js";
 import {
 	removeRecord,
 	sidecarPathFor,
 	upsertRecord,
 	workUriFor,
-} from "../src/lib/sidecar.js";
+} from "../lib/sidecar.js";
 
 let n = 0;
 /** @param {string} name @param {() => void} fn */

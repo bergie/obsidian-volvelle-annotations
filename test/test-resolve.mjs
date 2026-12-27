@@ -1,14 +1,14 @@
-// Smoketests for src/lib/normalize.js (§11.3) and src/lib/resolve.js (§11.6)
+// Smoketests for lib/normalize.js (§11.3) and lib/resolve.js (§11.6)
 
 import assert from "node:assert/strict";
-import { normalize } from "../src/lib/normalize.js";
-import { parseRecfile } from "../src/lib/recfile.js";
+import { normalize } from "../lib/normalize.js";
+import { parseRecfile } from "../lib/recfile.js";
 import {
 	computeAnchorFields,
 	computeDocHash,
 	resolveAnnotation,
 	resolveAnnotations,
-} from "../src/lib/resolve.js";
+} from "../lib/resolve.js";
 
 let n = 0;
 /** @param {string} name @param {() => void} fn */
