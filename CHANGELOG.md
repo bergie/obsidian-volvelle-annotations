@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [ > version > node scripts/sync-manifest-version.mjs && git add plugins/annotations/manifest.json  manifest.json synced to 0.2.0 0.2.0] - 2026-12-27
+
 ### Changed
 
 - Repository cleanup for the rename to `obsidian-volvelle-annotations`: removed the RRCP plugin placeholder (now its own repository, `obsidian-rrcp`), the stale root `styles.css` duplicate, and the RRCP proposal document, and updated the README for the single-plugin repository.
