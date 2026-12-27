@@ -1,6 +1,13 @@
 # Obsidian Volvelle
 
-Volvelle Annotations is an [Obsidian](https://obsidian.md) plugin. It adds decoupled annotations, highlights, and marginalia to your vault. The plugin never edits the note text. All annotations live in separate recfile sidecars under `sys/annotations/`.
+This repository contains two plugins for [Obsidian](https://obsidian.md):
+
+* **Volvelle Annotations** (implemented): decoupled annotations, highlights, and marginalia in recfile sidecars. See [README.md](README.md).
+* **Reticulum RRCP sync and spooler** (planned): note sync and deferred web fetches over [Reticulum](https://reticulum.network). See [docs/proposal_obsidian_rrcp.md](docs/proposal_obsidian_rrcp.md).
+
+## Volvelle Annotations
+
+Volvelle Annotations adds decoupled annotations, highlights, and marginalia to your vault. The plugin never edits the note text. All annotations live in separate recfile sidecars under `sys/annotations/`.
 
 The annotation format follows the [Volvelle annotations specification](https://github.com/bergie/volvelle/blob/main/docs/reader.md). The data model comes from the [W3C Web Annotation vocabulary](https://www.w3.org/TR/annotation-model/). Sidecars use [Volvelle recfiles](https://github.com/bergie/volvelle/blob/main/docs/file_formats.md): one field per line and blank-line record separators. A text editor can read a sidecar, and `diff` can compare versions.
 
