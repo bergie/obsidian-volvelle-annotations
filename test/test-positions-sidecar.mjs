@@ -19,7 +19,7 @@ function test(name, fn) {
 		console.log(`ok ${n} - ${name}`);
 	} catch (err) {
 		console.log(`not ok ${n} - ${name}`);
-		console.log(String((err && err.stack) || err));
+		console.log(String(err?.stack || err));
 		process.exitCode = 1;
 	}
 }
