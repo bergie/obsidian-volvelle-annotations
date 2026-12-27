@@ -134,29 +134,40 @@ export class AnnotationComposer extends Modal {
 			}
 		}
 
-		// Body field
+		// Body field: full width, label above (a Setting row squeezes the control)
 		let body = "";
-		new Setting(contentEl)
-			.setName("Body")
-			.setDesc("Inline Markdown. Empty body saves a pure highlight.")
-			.addTextArea((text) =>
-				text.onChange((value) => {
-					body = value;
-				}),
-			);
+		const bodyWrap = contentEl.createDiv({ cls: "volvelle-field" });
+		bodyWrap.createEl("label", { cls: "volvelle-field-label", text: "Body" });
+		bodyWrap.createDiv({
+			cls: "volvelle-field-hint",
+			text: "Inline Markdown. Empty body saves a pure highlight.",
+		});
+		const bodyEl = bodyWrap.createEl("textarea", {
+			cls: "volvelle-field-input",
+		});
+		bodyEl.rows = 5;
+		bodyEl.addEventListener("input", () => {
+			body = bodyEl.value;
+		});
 
 		// Secondary cross-reference (§11.4 target2)
 		if (!this.request.replyTo) {
-			new Setting(contentEl)
-				.setName("Link target")
-				.setDesc(
-					"Optional. `work:` URI, vault path, or work URI. Sets kind link when filled.",
-				)
-				.addText((text) =>
-					text.onChange((value) => {
-						this.linkTarget = value.trim();
-					}),
-				);
+			const linkWrap = contentEl.createDiv({ cls: "volvelle-field" });
+			linkWrap.createEl("label", {
+				cls: "volvelle-field-label",
+				text: "Link target",
+			});
+			linkWrap.createDiv({
+				cls: "volvelle-field-hint",
+				text: "Optional. `work:` URI, vault path, or work URI. Sets kind link when filled.",
+			});
+			const linkEl = linkWrap.createEl("input", {
+				cls: "volvelle-field-input",
+				type: "text",
+			});
+			linkEl.addEventListener("input", () => {
+				this.linkTarget = linkEl.value.trim();
+			});
 		}
 
 		new Setting(contentEl)
