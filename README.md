@@ -1,9 +1,8 @@
 # Obsidian Volvelle
 
-This repository contains two plugins for [Obsidian](https://obsidian.md):
+This repository contains a plugin for [Obsidian](https://obsidian.md):
 
-* **Volvelle Annotations** (implemented): decoupled annotations, highlights, and marginalia in recfile sidecars. See [README.md](README.md).
-* **Reticulum RRCP sync and spooler** (planned): note sync and deferred web fetches over [Reticulum](https://reticulum.network). See [docs/proposal_obsidian_rrcp.md](docs/proposal_obsidian_rrcp.md).
+* **Volvelle Annotations**: decoupled annotations, highlights, and marginalia in recfile sidecars.
 
 ## Volvelle Annotations
 

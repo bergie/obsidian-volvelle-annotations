@@ -1,5 +1,5 @@
 # obsidian-volvelle — POSIX make entry point
-# Layout: lib/ (shared pure modules), plugins/<name>/ (one Obsidian plugin each)
+# Layout: lib/ (shared pure modules), plugins/annotations/ (the plugin)
 # Targets: main.js (annotations plugin bundle), check (tsc --checkJs),
 #          test (node smoketests), lint (biome), clean
 

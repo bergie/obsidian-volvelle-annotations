@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Repository cleanup for the rename to `obsidian-volvelle-annotations`: removed the RRCP plugin placeholder (now its own repository, `obsidian-rrcp`), the stale root `styles.css` duplicate, and the RRCP proposal document.
+
 ### Added
 
 - Reading mode support: a MarkdownPostProcessor wraps resolved annotation spans in the rendered preview DOM (solid/dotted per authorship), pop-ups open from clicks, and the annotate command composes from a rendered-view selection by mapping it back to source offsets through the normalized-stream search. Composing works in both Live Preview and Reading mode.
