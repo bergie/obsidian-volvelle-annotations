@@ -1,6 +1,6 @@
 # Volvelle Annotations
 
-Volvelle Annotations is an [Obsidian](https://obsidian.md) plugin. It adds decoupled annotations, highlights, and marginalia to your vault. This repository holds only this plugin. The former RRCP plugin lives in the [obsidian-rrcp](https://github.com/bergie/obsidian-rrcp) repository.
+Volvelle Annotations is an [Obsidian](https://obsidian.md) plugin. It adds decoupled annotations, highlights, and marginalia to your vault.
 
 The plugin never edits the note text. All annotations live in separate recfile sidecars under `sys/annotations/`.
 
