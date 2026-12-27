@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Fixed
 
 - Community directory review: glyph SVGs are built with DOMParser and `document.importNode` instead of `innerHTML` assignments, the CodeMirror view is narrowed through a typed helper instead of `any` casts, timers use `window.setTimeout`/`window.clearTimeout` and the reading-view selection uses `activeDocument` for popout compatibility, and the declared `minAppVersion` is now 1.7.2 to match the `revealLeaf` API the plugin uses.
