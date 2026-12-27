@@ -194,11 +194,18 @@ const noteFile = new TFile("notes/test-note.md");
 /** @type {any[]} */
 const dispatched = [];
 
+/** @type {Record<string, any>} */
+const workspaceHandlers = {};
+
 const mockApp = {
 	workspace: {
 		getActiveViewOfType: (/** @type {any} */ cls) =>
 			cls === MarkdownView ? activeView : null,
-		on: () => ({ unregister: () => {} }),
+		/** @param {string} name @param {any} handler */
+		on(name, handler) {
+			workspaceHandlers[name] = handler;
+			return { unregister: () => {} };
+		},
 		onLayoutReady: () => {},
 		getLeavesOfType: () => [],
 		getRightLeaf: () => null,
@@ -450,4 +457,47 @@ await test("frontispiece is a layout-affecting block decoration", async () => {
 		effects: deco.setFlyleafEffect.of(null),
 	});
 	assert.equal(cleared.state.field(deco.frontispieceField).size, 0);
+});
+
+await test("editor context menu offers annotate and flyleaf items", async () => {
+	const plugin = new VolvelleAnnotations(mockApp);
+	await plugin.onload();
+	const handler = workspaceHandlers["editor-menu"];
+	assert.ok(handler, "editor-menu handler registered");
+	/** @type {string[]} */
+	const titles = [];
+	/** @type {any[]} */
+	const clicks = [];
+	const menu = {
+		/** @param {any} build */
+		addItem(build) {
+			const item = {
+				/** @param {string} t */
+				setTitle(t) {
+					titles.push(t);
+					return item;
+				},
+				setIcon() {
+					return item;
+				},
+				/** @param {any} cb */
+				onClick(cb) {
+					clicks.push(cb);
+					return item;
+				},
+			};
+			build(item);
+			return menu;
+		},
+	};
+	handler(menu, { getSelection: () => "Yanmar parts" }, activeView);
+	assert.deepEqual(titles, ["Annotate selection"]);
+	assert.equal(clicks.length, 1);
+	titles.length = 0;
+	clicks.length = 0;
+	handler(menu, { getSelection: () => "" }, activeView);
+	assert.deepEqual(titles, ["Add flyleaf note"]);
+	// Opening the flyleaf composer must not throw headlessly.
+	clicks[0]();
+	await Promise.resolve();
 });

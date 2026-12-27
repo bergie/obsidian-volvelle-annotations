@@ -109,6 +109,31 @@ export default class VolvelleAnnotations extends Plugin {
 			},
 		});
 
+		// Editor context menu (right-click, and the selection menus where the
+		// platform shows them): annotate the selection, or add a document-level
+		// flyleaf note when nothing is selected (§11.8).
+		this.registerEvent(
+			this.app.workspace.on("editor-menu", (menu, editor, view) => {
+				if (!view?.file) return;
+				const selection = editor.getSelection() ?? "";
+				if (selection.trim()) {
+					menu.addItem((item) =>
+						item
+							.setTitle("Annotate selection")
+							.setIcon("pen-tool")
+							.onClick(() => this.openComposer(view.file)),
+					);
+				} else {
+					menu.addItem((item) =>
+						item
+							.setTitle("Add flyleaf note")
+							.setIcon("pen-tool")
+							.onClick(() => this.openFlyleafComposer(view.file)),
+					);
+				}
+			}),
+		);
+
 		this.addCommand({
 			id: "toggle-margin-mode",
 			name: "Cycle margin mode",
@@ -468,6 +493,30 @@ export default class VolvelleAnnotations extends Plugin {
 				prefix,
 				suffix,
 				section,
+				defaultScope: this.settings.scope,
+				author: this.settings.author,
+				replyTo: "",
+			},
+			async ({ record }) => {
+				await this.writeAnnotation(file, record);
+			},
+		).open();
+	}
+
+	/**
+	 * Open the composer for a document-level flyleaf note (§11.8): no
+	 * anchor, the id derives from the created timestamp.
+	 *
+	 * @param {TFile} file
+	 */
+	async openFlyleafComposer(file) {
+		if (!file) return;
+		new AnnotationComposer(
+			this.app,
+			{
+				anchorRaw: "",
+				workUri: workUriFor(this.settings.author, file.basename),
+				docTitle: file.basename,
 				defaultScope: this.settings.scope,
 				author: this.settings.author,
 				replyTo: "",
