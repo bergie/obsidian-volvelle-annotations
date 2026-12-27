@@ -5,5 +5,6 @@
   "minAppVersion": "1.4.0",
   "description": "Decoupled annotations, highlights, and agent marginalia in Volvelle recfile sidecars. Never edits the note text.",
   "author": "bergie",
+  "authorUrl": "https://github.com/bergie",
   "isDesktopOnly": false
 }
