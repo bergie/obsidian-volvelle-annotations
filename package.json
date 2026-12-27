@@ -1,6 +1,6 @@
 {
   "name": "obsidian-volvelle-annotations",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Volvelle annotations, highlights, and marginalia engine for Obsidian",
   "license": "EUPL-1.2",
   "type": "module",

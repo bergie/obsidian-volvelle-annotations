@@ -1,7 +1,7 @@
 {
   "id": "obsidian-volvelle",
   "name": "Volvelle Annotations",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.4.0",
   "description": "Decoupled annotations, highlights, and agent marginalia in Volvelle recfile sidecars. Never edits the note text.",
   "author": "bergie",
