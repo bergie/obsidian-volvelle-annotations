@@ -149,3 +149,59 @@
 	color: var(--text-error);
 	font-size: var(--font-ui-smaller);
 }
+
+/* §11.7 gutter column: the primary kind's glyph per annotated line */
+.cm-gutters .volvelle-gutter {
+	min-width: 20px;
+}
+
+.cm-gutters .volvelle-gutter .volvelle-gutter-mark {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+}
+
+/* §11.7 margin rail: line-end annotation cards (glyph chip on narrow views) */
+.volvelle-rail-card {
+	margin-left: 10px;
+	color: var(--text-muted);
+	cursor: pointer;
+	vertical-align: -3px;
+}
+
+/* §11.8 flyleaf frontispiece (block widget above the first line) */
+.volvelle-frontispiece {
+	margin: 8px 4px 16px;
+	padding: 10px 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.volvelle-frontispiece h6 {
+	margin: 0 0 6px;
+	color: var(--text-normal);
+}
+
+.volvelle-frontispiece-note {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 0;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.volvelle-frontispiece-heading {
+	margin-top: 8px;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.volvelle-frontispiece-count,
+.volvelle-frontispiece-inbound {
+	padding: 1px 0;
+}

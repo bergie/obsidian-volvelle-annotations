@@ -309,10 +309,10 @@ await test("opening a note resolves spans and dispatches without throwing", asyn
 });
 
 await test("unanchored spans never reach a gutter lineAt crash", async () => {
-	// Regression: line decoration and rail building used to call
+	// Regression: line decoration and gutter building used to call
 	// doc.lineAt(-1) for unanchored records, which crashed editor creation
-	// and blocked note open. The plugin no longer has a left gutter, but the
-	// span positions must stay valid for the rail and pop-ups.
+	// and blocked note open. Unanchored spans stay flagged with -1; the
+	// gutter and rail builders skip them, and the frontispiece lists them.
 	const plugin = new VolvelleAnnotations(mockApp);
 	await plugin.onload();
 	const { spans } = await plugin.computeSpansForFile(noteFile);
@@ -349,4 +349,72 @@ await test("flyleaf data lists unanchored notes and section counts", async () =>
 	const flyleaf = await plugin.computeFlyleaf(noteFile);
 	assert.equal(flyleaf.flyleafNotes.length, 1);
 	assert.ok(flyleaf.sections.length >= 0);
+});
+
+await test("margin mode off dispatches no in-text markers (§11.8)", async () => {
+	const plugin = new VolvelleAnnotations(mockApp);
+	await plugin.onload();
+	plugin.settings.marginMode = "off";
+	await plugin.refreshActiveView();
+	const effects = [].concat(dispatched.at(-1).effects);
+	// Identify effects by payload shape: spans effects carry arrays, the
+	// flyleaf effect carries data or null.
+	const spans = effects.find((/** @type {any} */ e) =>
+		Array.isArray(e.value),
+	)?.value;
+	const flyleaf = effects.find(
+		(/** @type {any} */ e) => e.value != null && !Array.isArray(e.value),
+	)?.value;
+	assert.equal(spans.length, 0);
+	assert.equal(flyleaf ?? null, null);
+});
+
+await test("flyleaf mode dispatches the §11.8 frontispiece data", async () => {
+	const plugin = new VolvelleAnnotations(mockApp);
+	await plugin.onload();
+	plugin.settings.marginMode = "flyleaf";
+	await plugin.refreshActiveView();
+	const effects = [].concat(dispatched.at(-1).effects);
+	const spans = effects.find((/** @type {any} */ e) =>
+		Array.isArray(e.value),
+	)?.value;
+	const flyleaf = effects.find(
+		(/** @type {any} */ e) => e.value != null && !Array.isArray(e.value),
+	)?.value;
+	assert.equal(spans.length, 0);
+	assert.ok(flyleaf, "frontispiece data expected in flyleaf mode");
+	assert.equal(flyleaf.flyleafNotes.length, 1);
+	assert.ok(flyleaf.workUri.startsWith("work:"));
+});
+
+await test("gutter markers hold one primary glyph per annotated line", async () => {
+	const { EditorState } = await import("@codemirror/state");
+	const deco = await import("../plugins/annotations/src/decorations.js");
+	const plugin = new VolvelleAnnotations(mockApp);
+	await plugin.onload();
+	const { spans } = await plugin.computeSpansForFile(noteFile);
+	const state = EditorState.create({
+		doc: NOTE,
+		extensions: deco.buildAnnotationExtension({ onOpen() {} }),
+	});
+	const tr = state.update({
+		effects: deco.setAnnotationsEffect.of(spans),
+	});
+	const markers = tr.state.field(deco.gutterMarkersField);
+	/** @type {{from: number, kind: string}[]} */
+	const rows = [];
+	const iter = markers.iter();
+	while (iter.value) {
+		rows.push({ from: iter.from, kind: iter.value.kind });
+		iter.next();
+	}
+	// Anchored records: fast (highlight) and stale (comment). The flyleaf
+	// and gone records are unanchored (from < 0) and get no gutter marker.
+	assert.equal(rows.length, 2);
+	assert.deepEqual(rows.map((r) => r.kind).sort(), ["comment", "highlight"]);
+	assert.ok(rows[0].from < rows[1].from, "markers in document order");
+	// Each marker sits at a line start.
+	for (const row of rows) {
+		assert.equal(NOTE.slice(row.from - 1, row.from), "\n");
+	}
 });

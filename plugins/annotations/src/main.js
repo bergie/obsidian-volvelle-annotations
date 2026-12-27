@@ -24,6 +24,7 @@ import { AnnotationComposer } from "./composer.js";
 import {
 	buildAnnotationExtension,
 	setAnnotationsEffect,
+	setFlyleafEffect,
 } from "./decorations.js";
 import { AnnotationsIndexView, VIEW_TYPE_ANNOTATIONS } from "./index-view.js";
 import { AnnotationPopup } from "./popup.js";
@@ -251,17 +252,21 @@ export default class VolvelleAnnotations extends Plugin {
 		if (!view?.file) return;
 		try {
 			const { spans, reanchorable } = await this.computeSpansForFile(view.file);
-			// §11.8 margin mode cycle: On renders everything, Off hides all
-			// annotation markers, Flyleaf renders no in-text markers either.
+			// §11.8 margin mode cycle: On renders in-text markers; Off hides all
+			// annotation markers for distraction-free reading; Flyleaf also has
+			// no in-text markers and instead renders the frontispiece block.
 			const mode = this.settings.marginMode || "on";
-			const visible =
-				mode === "on"
-					? spans
-					: mode === "off"
-						? spans.filter((span) => span.agent === false)
-						: [];
+			const visible = mode === "on" ? spans : [];
+			/** @type {unknown[]} */
+			const effects = [
+				setAnnotationsEffect.of(visible),
+				setFlyleafEffect.of(null),
+			];
+			if (mode === "flyleaf") {
+				effects[1] = setFlyleafEffect.of(await this.computeFlyleaf(view.file));
+			}
 			const cm = /** @type {any} */ (view.editor).cm;
-			if (cm) cm.dispatch({ effects: setAnnotationsEffect.of(visible) });
+			if (cm) cm.dispatch({ effects });
 			// §11.6 reanchor maintenance: stale offsets the fallback resolved
 			// get rewritten into the user sidecar, debounced and coalesced.
 			if (reanchorable.length > 0)
@@ -367,7 +372,7 @@ export default class VolvelleAnnotations extends Plugin {
 	 */
 	async decorateReadingElement(el, ctx, file) {
 		const mode = this.settings.marginMode || "on";
-		if (mode === "flyleaf") return; // no in-text markers in flyleaf mode
+		if (mode !== "on") return; // Off and Flyleaf render no in-text markers
 		const { spans } = await this.computeSpansForFile(file);
 		// Limit to spans inside this rendered section (§11.6 load-time).
 		const section = ctx.getSectionInfo(el);
