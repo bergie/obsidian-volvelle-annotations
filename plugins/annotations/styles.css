@@ -152,13 +152,21 @@
 	font-size: var(--font-ui-smaller);
 }
 
-/* §11.7 glyph chips: line-end rail cards carry the primary kind glyph (host
-   adaptation: no reserved gutter column, which would indent the text) */
+/* §11.7 glyph chips: one per annotated line, pinned to the right edge of the
+   line block. The chip is taken out of flow, so it never pushes the text. */
+.cm-editor .cm-line:has(.volvelle-rail-card) {
+	position: relative;
+}
+
 .volvelle-rail-card {
-	margin-left: 10px;
+	position: absolute;
+	right: 8px;
+	padding: 2px 4px;
+	border-radius: 6px;
+	background: var(--background-primary);
 	color: var(--text-muted);
 	cursor: pointer;
-	vertical-align: -3px;
+	line-height: 1;
 }
 
 .volvelle-rail-card:hover {

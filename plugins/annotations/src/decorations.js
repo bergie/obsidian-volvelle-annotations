@@ -219,35 +219,27 @@ class FrontispieceWidget extends WidgetType {
 }
 
 /**
- * Margin rail card widget (§11.7): a compact card rendered at the end of
- * the line that carries the annotation. Clicking it opens the pop-up card.
- * On viewports under 600 px it renders as a glyph-only chip so it does not
- * crowd the text.
+ * Margin rail glyph chip (§11.7): the primary kind's glyph for the anchor
+ * line. The stylesheet pins the chip to the right edge of the line block and
+ * takes it out of flow, so it never pushes the note text. Clicking it opens
+ * the pop-up card.
  */
 class RailCardWidget extends WidgetType {
 	/**
 	 * @param {AnnotationSpan} span
 	 * @param {(span: AnnotationSpan) => void} onOpen
 	 */
-	constructor(span, onOpen, wide = false) {
+	constructor(span, onOpen) {
 		super();
 		this.span = span;
 		this.onOpen = onOpen;
-		this.wide = wide;
 	}
 
 	/** @returns {HTMLElement} */
 	toDOM() {
 		const el = document.createElement("span");
 		el.className = "volvelle-rail-card";
-		el.innerHTML = gutterGlyphSvg(this.span.kind, 12);
-		const snippet =
-			this.span.record.anchor ||
-			this.span.record.body ||
-			this.span.record.kind ||
-			"";
-		// Narrow viewport: glyph-only chip, no snippet text.
-		if (this.wide) el.createSpan({ text: snippet.slice(0, 48) });
+		el.innerHTML = gutterGlyphSvg(this.span.kind, 14);
 		el.addEventListener("mousedown", (/** @type {MouseEvent} */ event) => {
 			event.preventDefault();
 			this.onOpen(this.span);
@@ -295,7 +287,7 @@ function buildDecorations(view) {
 	for (const [lineTo, span] of primaryRailSpans(spans, view.state.doc)) {
 		widgets.push(
 			Decoration.widget({
-				widget: new RailCardWidget(span, onOpen, view.dom.clientWidth >= 600),
+				widget: new RailCardWidget(span, onOpen),
 				side: 1,
 			}).range(lineTo),
 		);
