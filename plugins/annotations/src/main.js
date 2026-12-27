@@ -114,21 +114,24 @@ export default class VolvelleAnnotations extends Plugin {
 		// flyleaf note when nothing is selected (§11.8).
 		this.registerEvent(
 			this.app.workspace.on("editor-menu", (menu, editor, view) => {
-				if (!view?.file) return;
+				// Capture the file before the item closures: type narrowing does
+				// not reach into callbacks.
+				const file = view?.file;
+				if (!file) return;
 				const selection = editor.getSelection() ?? "";
 				if (selection.trim()) {
 					menu.addItem((item) =>
 						item
 							.setTitle("Annotate selection")
 							.setIcon("pen-tool")
-							.onClick(() => this.openComposer(view.file)),
+							.onClick(() => this.openComposer(file)),
 					);
 				} else {
 					menu.addItem((item) =>
 						item
 							.setTitle("Add flyleaf note")
 							.setIcon("pen-tool")
-							.onClick(() => this.openFlyleafComposer(view.file)),
+							.onClick(() => this.openFlyleafComposer(file)),
 					);
 				}
 			}),

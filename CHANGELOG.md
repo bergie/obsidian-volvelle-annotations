@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Community directory readiness: `manifest.json` moved to the repository root (the directory reads it from HEAD of the default branch), and the plugin id changed to `volvelle-annotations` (ids cannot contain `obsidian`).
 - Repository cleanup for the rename to `obsidian-volvelle-annotations`: removed the RRCP plugin placeholder (now its own repository, `obsidian-rrcp`), the stale root `styles.css` duplicate, and the RRCP proposal document, and updated the README for the single-plugin repository.
 - Community plugin store preparation: moved `versions.json` to the repository root, added the EUPL-1.2 `LICENSE` file, and recorded the author URL in the plugin manifest.
 

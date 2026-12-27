@@ -69,7 +69,7 @@ Annotations render in Live Preview and in Reading mode. Click a highlighted span
 
 Pick one of these routes:
 
-1. **Manual install**: copy `plugins/annotations/manifest.json`, `plugins/annotations/main.js`, and `plugins/annotations/styles.css` into `.obsidian/plugins/obsidian-volvelle/` in your vault. Then enable the plugin in the community plugins settings.
+1. **Manual install**: copy `manifest.json`, `plugins/annotations/main.js`, and `plugins/annotations/styles.css` into `.obsidian/plugins/volvelle-annotations/` in your vault. Then enable the plugin in the community plugins settings.
 2. **BRAT** (recommended while the plugin is in development): install [BRAT](https://github.com/TfTHacker/obsidian42-brat), then add this repository as a beta plugin with the command `BRAT: Add beta plugin`. BRAT tracks the GitHub releases of this repository.
 3. **Community plugin store**: the plugin is submitted to the store and awaits review. Until Obsidian approves it, use one of the other routes.
 

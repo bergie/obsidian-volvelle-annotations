@@ -1,11 +1,11 @@
 // Keeps the Obsidian plugin manifest in lockstep with package.json.
 // Runs from the npm `version` lifecycle script, so the release tag,
-// package.json, and plugins/annotations/manifest.json always agree.
+// package.json, and the root manifest.json always agree.
 
 import fs from "node:fs";
 
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-const manifestPath = "plugins/annotations/manifest.json";
+const manifestPath = "manifest.json";
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
 if (manifest.version === pkg.version) {
