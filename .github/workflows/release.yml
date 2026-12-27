@@ -55,8 +55,12 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add versions.json
-          git commit -m "Record version $version in versions.json"
-          git push origin HEAD:main
+          if git diff --cached --quiet; then
+            echo "versions.json already contains $version"
+          else
+            git commit -m "Record version $version in versions.json"
+            git push origin HEAD:main
+          fi
 
       - name: Create GitHub release
         uses: ncipollo/release-action@v1
