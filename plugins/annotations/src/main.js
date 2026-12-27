@@ -23,6 +23,7 @@ import {
 import { AnnotationComposer } from "./composer.js";
 import {
 	buildAnnotationExtension,
+	frontispieceElement,
 	setAnnotationsEffect,
 	setFlyleafEffect,
 } from "./decorations.js";
@@ -372,10 +373,19 @@ export default class VolvelleAnnotations extends Plugin {
 	 */
 	async decorateReadingElement(el, ctx, file) {
 		const mode = this.settings.marginMode || "on";
-		if (mode !== "on") return; // Off and Flyleaf render no in-text markers
+		if (mode === "off") return; // Off hides all annotation markers
+		const section = ctx.getSectionInfo(el);
+		if (mode === "flyleaf") {
+			// §11.8: no in-text markers; render the frontispiece above the
+			// first rendered section.
+			if (section?.lineStart === 0) {
+				const data = await this.computeFlyleaf(file);
+				el.prepend(frontispieceElement(data));
+			}
+			return;
+		}
 		const { spans } = await this.computeSpansForFile(file);
 		// Limit to spans inside this rendered section (§11.6 load-time).
-		const section = ctx.getSectionInfo(el);
 		const inSection = section
 			? spans.filter(
 					(span) =>

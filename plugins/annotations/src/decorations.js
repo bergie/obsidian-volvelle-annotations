@@ -4,7 +4,9 @@
  * - dotted underlines + mono face for agent marginalia
  * - left gutter column with the §11.5 primary-kind glyph per annotated line
  * - right-side margin rail cards with the §11.5 taxonomy icons (wide views)
- * - §11.8 flyleaf frontispiece as a block widget above the first line
+ * - §11.8 flyleaf frontispiece as a layout-affecting block decoration above
+ *   the first line (provided from a state field: view-plugin decorations
+ *   must not introduce block widgets)
  * Annotations arrive as char-indexed spans via a StateEffect; the plugin
  * (main.js) recomputes them from the recfile sidecars on document load and
  * vault changes, and remaps stale spans through document changes.
@@ -84,17 +86,35 @@ export const setFlyleafEffect =
 		StateEffect.define()
 	);
 
-export const flyleafField =
-	/** @type {import('@codemirror/state').StateField<FlyleafData | null>} */ (
+/**
+ * §11.8 frontispiece decoration set. Lives in a state field (not the view
+ * plugin) because only directly provided decoration sets may introduce
+ * block widgets and affect vertical layout.
+ */
+export const frontispieceField =
+	/** @type {import('@codemirror/state').StateField<import('@codemirror/view').DecorationSet>} */ (
 		StateField.define({
-			create: () => null,
-			/** @param {FlyleafData | null} value @param {import('@codemirror/state').Transaction} tr */
+			create: () => Decoration.none,
+			/** @param {import('@codemirror/view').DecorationSet} value @param {import('@codemirror/state').Transaction} tr */
 			update(value, tr) {
 				for (const effect of tr.effects) {
-					if (effect.is(setFlyleafEffect)) return effect.value;
+					if (effect.is(setFlyleafEffect)) {
+						if (!effect.value) return Decoration.none;
+						return Decoration.set([
+							Decoration.widget({
+								widget: new FrontispieceWidget(effect.value),
+								block: true,
+								side: -1,
+							}).range(0),
+						]);
+					}
 				}
 				return value;
 			},
+			provide: (/** @type {any} */ f) =>
+				EditorView.decorations.compute([f], (/** @type {any} */ state) =>
+					state.field(f),
+				),
 		})
 	);
 
@@ -168,16 +188,73 @@ export const gutterMarkersField =
  */
 const kindGutter = gutter({
 	class: "volvelle-gutter",
+	// Design decision: the gutter goes on the right when displayed. A left
+	// column squeezes the note text away from the margin.
+	side: "after",
 	markers: (/** @type {EditorView} */ view) =>
 		view.state.field(gutterMarkersField),
 	initialSpacer: () => new KindGlyphMarker("comment"),
 });
 
 /**
- * §11.8 flyleaf frontispiece: a virtual front page rendered as a block widget
- * above the first line in flyleaf margin mode. Lists whole-document unanchored
- * notes, section-by-section annotation counts, and inbound `target2`
- * cross-references from other works' sidecars.
+ * Build the §11.8 frontispiece DOM: whole-document unanchored notes,
+ * section-by-section annotation counts, and inbound `target2`
+ * cross-references from other works' sidecars. Shared by the editor block
+ * widget and the reading-mode host.
+ *
+ * @param {FlyleafData} data
+ * @returns {HTMLElement}
+ */
+export function frontispieceElement(data) {
+	const el = document.createElement("div");
+	el.className = "volvelle-frontispiece";
+	const title = document.createElement("h6");
+	title.textContent = `Flyleaf · ${data.workUri}`;
+	el.appendChild(title);
+	for (const note of data.flyleafNotes) {
+		const row = document.createElement("div");
+		row.className = "volvelle-frontispiece-note";
+		row.innerHTML = gutterGlyphSvg(note.record.kind ?? "comment", 12);
+		const body = document.createElement("span");
+		body.textContent = note.record.body || "(flyleaf note)";
+		row.appendChild(body);
+		row.addEventListener("mousedown", (/** @type {MouseEvent} */ event) => {
+			event.preventDefault();
+			onOpen(note);
+		});
+		el.appendChild(row);
+	}
+	if (data.sections.length > 0) {
+		const heading = document.createElement("div");
+		heading.className = "volvelle-frontispiece-heading";
+		heading.textContent = "Sections";
+		el.appendChild(heading);
+		for (const [section, count] of data.sections) {
+			const row = document.createElement("div");
+			row.className = "volvelle-frontispiece-count";
+			row.textContent = `${count} × ${section}`;
+			el.appendChild(row);
+		}
+	}
+	if (data.inbound.length > 0) {
+		const heading = document.createElement("div");
+		heading.className = "volvelle-frontispiece-heading";
+		heading.textContent = "Inbound cross-references";
+		el.appendChild(heading);
+		for (const marker of data.inbound) {
+			const row = document.createElement("div");
+			row.className = "volvelle-frontispiece-inbound";
+			row.textContent = marker.record.author
+				? `${marker.record.author}: ${marker.anchor}`
+				: marker.anchor;
+			el.appendChild(row);
+		}
+	}
+	return el;
+}
+
+/**
+ * §11.8 flyleaf frontispiece block widget (editor, Live Preview).
  */
 class FrontispieceWidget extends WidgetType {
 	/** @param {FlyleafData} data */
@@ -187,51 +264,7 @@ class FrontispieceWidget extends WidgetType {
 	}
 	/** @returns {HTMLElement} */
 	toDOM() {
-		const el = document.createElement("div");
-		el.className = "volvelle-frontispiece";
-		const title = document.createElement("h6");
-		title.textContent = `Flyleaf · ${this.data.workUri}`;
-		el.appendChild(title);
-		for (const note of this.data.flyleafNotes) {
-			const row = document.createElement("div");
-			row.className = "volvelle-frontispiece-note";
-			row.innerHTML = gutterGlyphSvg(note.record.kind ?? "comment", 12);
-			const body = document.createElement("span");
-			body.textContent = note.record.body || "(flyleaf note)";
-			row.appendChild(body);
-			row.addEventListener("mousedown", (/** @type {MouseEvent} */ event) => {
-				event.preventDefault();
-				onOpen(note);
-			});
-			el.appendChild(row);
-		}
-		if (this.data.sections.length > 0) {
-			const heading = document.createElement("div");
-			heading.className = "volvelle-frontispiece-heading";
-			heading.textContent = "Sections";
-			el.appendChild(heading);
-			for (const [section, count] of this.data.sections) {
-				const row = document.createElement("div");
-				row.className = "volvelle-frontispiece-count";
-				row.textContent = `${count} × ${section}`;
-				el.appendChild(row);
-			}
-		}
-		if (this.data.inbound.length > 0) {
-			const heading = document.createElement("div");
-			heading.className = "volvelle-frontispiece-heading";
-			heading.textContent = "Inbound cross-references";
-			el.appendChild(heading);
-			for (const marker of this.data.inbound) {
-				const row = document.createElement("div");
-				row.className = "volvelle-frontispiece-inbound";
-				row.textContent = marker.record.author
-					? `${marker.record.author}: ${marker.anchor}`
-					: marker.anchor;
-				el.appendChild(row);
-			}
-		}
-		return el;
+		return frontispieceElement(this.data);
 	}
 	/** @param {FrontispieceWidget} other */
 	eq(other) {
@@ -299,20 +332,9 @@ class RailCardWidget extends WidgetType {
  */
 function buildDecorations(view) {
 	const spans = view.state.field(annotationsField);
-	const flyleaf = view.state.field(flyleafField);
-	if (spans.length === 0 && !flyleaf) return Decoration.none;
+	if (spans.length === 0) return Decoration.none;
 	/** @type {import('@codemirror/state').Range<import('@codemirror/view').Decoration>[]} */
 	const widgets = [];
-	if (flyleaf) {
-		// §11.8: the frontispiece replaces in-text markers in flyleaf mode.
-		widgets.push(
-			Decoration.widget({
-				widget: new FrontispieceWidget(flyleaf),
-				block: true,
-				side: -1,
-			}).range(0),
-		);
-	}
 	// Margin rail (§11.7): cards aligned to their anchor's line. The margin
 	// mode cycle (On/Off/Flyleaf) filters the spans upstream.
 	for (const { from, to } of view.visibleRanges) {
@@ -361,8 +383,7 @@ const decorationsPlugin = ViewPlugin.fromClass(
 			if (
 				update.docChanged ||
 				update.viewportChanged ||
-				annotationsChanged(update) ||
-				flyleafChanged(update)
+				annotationsChanged(update)
 			) {
 				this.decorations = buildDecorations(update.view);
 			}
@@ -379,15 +400,6 @@ const decorationsPlugin = ViewPlugin.fromClass(
 function annotationsChanged(update) {
 	return update.transactions.some((tr) =>
 		tr.effects.some((e) => e.is(setAnnotationsEffect)),
-	);
-}
-
-/**
- * @param {import('@codemirror/view').ViewUpdate} update
- */
-function flyleafChanged(update) {
-	return update.transactions.some((tr) =>
-		tr.effects.some((e) => e.is(setFlyleafEffect)),
 	);
 }
 
@@ -437,7 +449,7 @@ export function buildAnnotationExtension(handlers) {
 	return [
 		annotationsField,
 		gutterMarkersField,
-		flyleafField,
+		frontispieceField,
 		kindGutter,
 		decorationsPlugin,
 		spanEvents,

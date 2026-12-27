@@ -418,3 +418,32 @@ await test("gutter markers hold one primary glyph per annotated line", async () 
 		assert.equal(NOTE.slice(row.from - 1, row.from), "\n");
 	}
 });
+
+await test("frontispiece is a layout-affecting block decoration", async () => {
+	const { EditorState } = await import("@codemirror/state");
+	const deco = await import("../plugins/annotations/src/decorations.js");
+	const state = EditorState.create({
+		doc: "# Note\n\nBody text.\n",
+		extensions: deco.buildAnnotationExtension({ onOpen() {} }),
+	});
+	// Regression: the frontispiece block widget used to come from the view
+	// plugin, whose decorations must not introduce block widgets (CM6 lays
+	// them out only for directly provided decoration sets).
+	const withFlyleaf = state.update({
+		effects: deco.setFlyleafEffect.of({
+			workUri: "work:bergie/test",
+			flyleafNotes: [],
+			inbound: [],
+			sections: [],
+		}),
+	});
+	const set = withFlyleaf.state.field(deco.frontispieceField);
+	assert.equal(set.size, 1);
+	const iter = set.iter();
+	assert.equal(iter.from, 0);
+	assert.ok(iter.value);
+	const cleared = withFlyleaf.state.update({
+		effects: deco.setFlyleafEffect.of(null),
+	});
+	assert.equal(cleared.state.field(deco.frontispieceField).size, 0);
+});

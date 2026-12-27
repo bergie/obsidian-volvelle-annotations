@@ -13,8 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- §11.7 gutter column: the primary kind glyph renders per annotated line in the left gutter, and the margin rail cards got their missing styles.
-- §11.8 flyleaf frontispiece: flyleaf margin mode now renders a block widget above the note listing whole-document unanchored notes, section-by-section annotation counts, and inbound `target2` cross-references (previously flyleaf mode rendered nothing anywhere).
+- §11.7 gutter column: the primary kind glyph renders per annotated line in the right-hand gutter (a left column squeezes the note text away from the margin), and the margin rail cards got their missing styles.
+- §11.8 flyleaf frontispiece: flyleaf margin mode now renders a block widget above the note (editor) and above the first rendered section (reading mode), listing whole-document unanchored notes, section-by-section annotation counts, and inbound `target2` cross-references (previously flyleaf mode rendered nothing anywhere).
 - Reading mode support: a MarkdownPostProcessor wraps resolved annotation spans in the rendered preview DOM (solid/dotted per authorship), pop-ups open from clicks, and the annotate command composes from a rendered-view selection by mapping it back to source offsets through the normalized-stream search. Composing works in both Live Preview and Reading mode.
 - Annotation composer: threaded replies via `reply_to` (popup Reply action), optional `target2` cross-reference field, and document-level flyleaf notes with created-timestamp ids.
 - §11.6 reanchor maintenance: fallback-resolved stale user records get `offset`/`doc_hash` recomputed and rewritten into the sidecar, debounced 10 s and coalesced per file.

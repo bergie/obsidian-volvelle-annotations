@@ -1,7 +1,9 @@
 /* Volvelle Annotations styles (§11.7): authorship legible without color.
-   Solid underline for human annotations, dotted for agent marginalia (mono). */
+   Solid underline for human annotations, dotted for agent marginalia (mono).
+   Unscoped so the classes style both the CodeMirror editor and the
+   Reading-mode preview DOM. */
 
-.cm-editor .volvelle-annotation {
+.volvelle-annotation {
 	text-decoration-line: underline;
 	text-decoration-style: solid;
 	text-decoration-color: var(--interactive-accent, #7f6df2);
@@ -9,7 +11,7 @@
 	cursor: pointer;
 }
 
-.cm-editor .volvelle-annotation.volvelle-agent {
+.volvelle-annotation.volvelle-agent {
 	text-decoration-style: dotted;
 	font-family: var(--font-monospace);
 	font-size: 0.95em;
@@ -150,7 +152,13 @@
 	font-size: var(--font-ui-smaller);
 }
 
-/* §11.7 gutter column: the primary kind's glyph per annotated line */
+/* §11.7 gutter column on the right (design decision: a left column squeezes
+   the note text away from the margin) */
+.cm-editor .cm-gutters.cm-gutters-after {
+	border-right: none;
+	border-left: 1px solid var(--background-modifier-border);
+}
+
 .cm-gutters .volvelle-gutter {
 	min-width: 20px;
 }
@@ -204,4 +212,32 @@
 .volvelle-frontispiece-count,
 .volvelle-frontispiece-inbound {
 	padding: 1px 0;
+}
+
+/* Composer text fields: label above, full modal width */
+.volvelle-field {
+	margin: 12px 0;
+}
+
+.volvelle-field-label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 2px;
+}
+
+.volvelle-field-hint {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	margin-bottom: 6px;
+}
+
+.volvelle-field-input {
+	width: 100%;
+	font-family: var(--font-text);
+}
+
+textarea.volvelle-field-input {
+	min-height: 110px;
+	resize: vertical;
+	line-height: 1.5;
 }
