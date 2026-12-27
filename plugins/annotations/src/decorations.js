@@ -15,6 +15,7 @@ import {
 	GutterMarker,
 	gutter,
 	ViewPlugin,
+	WidgetType,
 } from "@codemirror/view";
 import { gutterGlyphSvg } from "../../../lib/kinds.js";
 
@@ -105,6 +106,51 @@ function markerFor(kind) {
 }
 
 /**
+ * Margin rail card widget (§11.7 wide viewport): a compact card rendered at
+ * the end of the line that carries the annotation. Clicking it opens the
+ * pop-up card. Only rendered when the viewport is wide enough.
+ */
+class RailCardWidget extends WidgetType {
+	/**
+	 * @param {AnnotationSpan} span
+	 * @param {(span: AnnotationSpan) => void} onOpen
+	 */
+	constructor(span, onOpen) {
+		super();
+		this.span = span;
+		this.onOpen = onOpen;
+	}
+
+	/** @returns {HTMLElement} */
+	toDOM() {
+		const el = document.createElement("span");
+		el.className = "volvelle-rail-card";
+		el.innerHTML = gutterGlyphSvg(this.span.kind, 12);
+		const snippet =
+			this.span.record.anchor ||
+			this.span.record.body ||
+			this.span.record.kind ||
+			"";
+		el.createSpan({ text: snippet.slice(0, 48) });
+		el.addEventListener("mousedown", (/** @type {MouseEvent} */ event) => {
+			event.preventDefault();
+			this.onOpen(this.span);
+		});
+		return el;
+	}
+
+	/** @param {RailCardWidget} other */
+	eq(other) {
+		return other.span.id === this.span.id;
+	}
+
+	/** @param {Event} event */
+	ignoreEvent(event) {
+		return event.type !== "mousedown";
+	}
+}
+
+/**
  * Build decorations for the visible viewport from the annotations field.
  *
  * @param {EditorView} view
@@ -115,13 +161,33 @@ function buildDecorations(view) {
 	if (spans.length === 0) return Decoration.none;
 	/** @type {import('@codemirror/state').Range<import('@codemirror/view').Decoration>[]} */
 	const widgets = [];
+	// Wide viewport (≥ 600px): render a live margin rail with cards aligned
+	// to their anchor's line (§11.7).
+	const rail = view.dom.clientWidth >= 600;
 	for (const { from, to } of view.visibleRanges) {
+		/** @type {Map<number, AnnotationSpan>} */
+		const railPerLine = new Map();
 		for (const span of spans) {
+			if (span.from < 0) continue; // unanchored: no line, no span
 			if (span.to <= from || span.from >= to) continue;
 			const deco = span.agent ? markAgent : markHuman;
 			widgets.push(
 				deco.range(Math.max(span.from, from), Math.min(span.to, to)),
 			);
+			if (rail) {
+				const lineTo = view.state.doc.lineAt(span.from).to;
+				if (!railPerLine.has(lineTo)) railPerLine.set(lineTo, span);
+			}
+		}
+		for (const [lineTo, span] of railPerLine) {
+			if (lineTo < view.state.doc.length) {
+				widgets.push(
+					Decoration.widget({
+						widget: new RailCardWidget(span, onOpen),
+						side: 1,
+					}).range(lineTo),
+				);
+			}
 		}
 	}
 	return Decoration.set(widgets, true);
@@ -167,6 +233,8 @@ const annotationsGutter = gutter({
 	lineMarker: (view, line) => {
 		const spans = view.state.field(annotationsField);
 		for (const span of spans) {
+			// Unanchored records (from < 0) have no line to mark.
+			if (span.from < 0) continue;
 			const spanLine = view.state.doc.lineAt(span.from);
 			if (spanLine.from === line.from) return markerFor(span.kind);
 		}

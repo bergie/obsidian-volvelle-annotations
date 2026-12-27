@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Annotation composer: threaded replies via `reply_to` (popup Reply action), optional `target2` cross-reference field, and document-level flyleaf notes with created-timestamp ids.
+- §11.6 reanchor maintenance: fallback-resolved stale user records get `offset`/`doc_hash` recomputed and rewritten into the sidecar, debounced 10 s and coalesced per file.
+- §11.7 margin rail: compact annotation cards rendered at line ends on wide viewports; margin mode is now the §11.8 On/Off/Flyleaf cycle.
+- Plugin-level smoketest harness (`test/test-plugin.mjs`): loads the built bundle against a mock `obsidian` module and drives the note-open path, including unanchored-record handling.
+- Fixed: unanchored annotation spans reached the gutter `lineMarker` and called `doc.lineAt(-1)`, which crashed editor creation and blocked note open (reported as Failed to open).
 - Volvelle recfile parser/serializer (`lib/recfile.js`), FNV-1a 64-bit hashing with §11.3 annotation ids (`lib/hash.js`), text normalization with raw byte-offset mapping (`lib/normalize.js`), and §11.6 anchor resolution: O(1) fast path via `doc_hash`+`offset`, fallback normalized-stream search with prefix/suffix context scoring, `[unanchored]` retention.
 - §11.4 annotation record schema validation and sidecar serialization (`lib/annotations.js`), §11.5 kind taxonomy with inline SVG gutter glyphs (`lib/kinds.js`), byte/char position mapping (`lib/positions.js`), mirrored sidecar path mapping and idempotent record upsert (`lib/sidecar.js`).
 - Obsidian plugin: CodeMirror 6 decoration layer (solid underline human, dotted underline + mono face agent marginalia, gutter glyph column), annotation composer modal with one-click kind selector, floating pop-up cards, annotations index sidebar, settings tab (`plugins/annotations/`: `src/main.js`, `src/decorations.js`, `src/composer.js`, `src/popup.js`, `src/index-view.js`).

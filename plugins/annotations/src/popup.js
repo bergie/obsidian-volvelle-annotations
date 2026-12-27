@@ -21,7 +21,7 @@ export class AnnotationPopup {
 	 * @param {import('./decorations.js').AnnotationSpan} span
 	 * @param {{ x: number, y: number }} coords
 	 * @param {import('obsidian').App} app
-	 * @param {{ onDelete?: (id: string) => void, onEdit?: (id: string) => void }} [actions]
+	 * @param {{ onDelete?: (id: string) => void, onEdit?: (id: string) => void, onReply?: (id: string) => void }} [actions]
 	 */
 	show(span, coords, app, actions = {}) {
 		this.hide();
@@ -58,8 +58,16 @@ export class AnnotationPopup {
 			);
 		}
 
-		if (actions.onEdit || actions.onDelete) {
+		if (actions.onEdit || actions.onDelete || actions.onReply) {
 			const actionsEl = el.createDiv({ cls: "volvelle-popup-actions" });
+			if (actions.onReply) {
+				actionsEl
+					.createEl("button", { text: "Reply" })
+					.addEventListener("click", () => {
+						this.hide();
+						actions.onReply?.(span.id);
+					});
+			}
 			if (actions.onEdit) {
 				actionsEl
 					.createEl("button", { text: "Edit" })

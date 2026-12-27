@@ -10,6 +10,7 @@ import { createByteMap } from "../../../lib/positions.js";
 import { parseRecfile } from "../../../lib/recfile.js";
 import { computeDocHash, resolveAnnotation } from "../../../lib/resolve.js";
 import {
+	parseTarget2,
 	removeRecord,
 	sidecarPathFor,
 	upsertRecord,
@@ -32,7 +33,8 @@ const GUTTER_ICON_SVG =
  * @property {string} marginDir
  * @property {string} author
  * @property {string} scope
- * @property {boolean} showMargin - Margin mode On/Off (§11.8 `m` cycle).
+ * @property {boolean} showMargin - Kept for settings compatibility; see marginMode.
+ * @property {string} marginMode - Margin mode cycle: on, off, flyleaf (§11.8 `m` cycle).
  */
 
 export default class VolvelleAnnotations extends Plugin {
@@ -43,11 +45,16 @@ export default class VolvelleAnnotations extends Plugin {
 		author: "bergie",
 		scope: "",
 		showMargin: true,
+		marginMode: "on",
 	};
 	/** @type {AnnotationPopup} */
 	popup = new AnnotationPopup();
 	/** @type {() => void} */
 	refresh = () => {};
+	/** @type {Map<string, import('./decorations.js').AnnotationSpan[]>} */
+	reanchorQueue = new Map();
+	/** @type {any} */
+	reanchorTimer;
 
 	async onload() {
 		this.settings = Object.assign(this.settings, await this.loadData());
@@ -80,13 +87,16 @@ export default class VolvelleAnnotations extends Plugin {
 
 		this.addCommand({
 			id: "toggle-margin-mode",
-			name: "Toggle margin mode",
+			name: "Cycle margin mode",
 			callback: async () => {
-				this.settings.showMargin = !this.settings.showMargin;
+				// §11.8 `m` cycle: On, then Off, then Flyleaf.
+				const modes = ["on", "off", "flyleaf"];
+				const current = this.settings.marginMode || "on";
+				this.settings.marginMode =
+					modes[(modes.indexOf(current) + 1) % modes.length];
+				this.settings.showMargin = this.settings.marginMode !== "off";
 				await this.saveData(this.settings);
-				new Notice(
-					`Volvelle margin mode ${this.settings.showMargin ? "On" : "Off"}`,
-				);
+				new Notice(`Volvelle margin mode ${this.settings.marginMode}`);
 				await this.refreshActiveView();
 			},
 		});
@@ -121,11 +131,13 @@ export default class VolvelleAnnotations extends Plugin {
 	 * resolve them against the raw document bytes (§11.6 load-time).
 	 *
 	 * @param {TFile} file
-	 * @returns {Promise<{ spans: import('./decorations.js').AnnotationSpan[] }>}
+	 * @returns {Promise<{ spans: import('./decorations.js').AnnotationSpan[], reanchorable: import('./decorations.js').AnnotationSpan[], docHash: string, docText: string }>}
 	 */
 	async computeSpansForFile(file) {
 		/** @type {import('./decorations.js').AnnotationSpan[]} */
 		const spans = [];
+		/** @type {import('./decorations.js').AnnotationSpan[]} */
+		const reanchorable = [];
 		const bytes = await this.app.vault.adapter.readBinary(file.path);
 		const docHash = computeDocHash(new Uint8Array(bytes));
 		const docText = new TextDecoder().decode(new Uint8Array(bytes));
@@ -168,17 +180,29 @@ export default class VolvelleAnnotations extends Plugin {
 				}
 				const from = byteMap.byteToChar(resolved.start);
 				const to = byteMap.byteToChar(resolved.start + resolved.length);
-				spans.push({
+				const span = {
 					id: rec.id,
 					from,
 					to,
 					kind: rec.kind ?? "comment",
 					agent: layer.agent || rec.author === "agent" || "run_id" in rec,
 					record: rec,
-				});
+				};
+				spans.push(span);
+				// Fallback-resolved records with a stale doc_hash are reanchor
+				// candidates (§11.6): user layer only, agent layers stay read-only.
+				if (
+					!layer.agent &&
+					resolved.via === "fallback" &&
+					rec.doc_hash &&
+					rec.doc_hash !== docHash &&
+					resolved.start >= 0
+				) {
+					reanchorable.push(span);
+				}
 			}
 		}
-		return { spans };
+		return { spans, reanchorable, docHash, docText };
 	}
 
 	/**
@@ -188,14 +212,92 @@ export default class VolvelleAnnotations extends Plugin {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 		if (!view?.file) return;
 		try {
-			const { spans } = await this.computeSpansForFile(view.file);
-			const visible = this.settings.showMargin
-				? spans
-				: spans.filter((span) => span.agent === false);
+			const { spans, reanchorable } = await this.computeSpansForFile(view.file);
+			// §11.8 margin mode cycle: On renders everything, Off hides all
+			// annotation markers, Flyleaf renders no in-text markers either.
+			const mode = this.settings.marginMode || "on";
+			const visible =
+				mode === "on"
+					? spans
+					: mode === "off"
+						? spans.filter((span) => span.agent === false)
+						: [];
 			const cm = /** @type {any} */ (view.editor).cm;
 			if (cm) cm.dispatch({ effects: setAnnotationsEffect.of(visible) });
+			// §11.6 reanchor maintenance: stale offsets the fallback resolved
+			// get rewritten into the user sidecar, debounced and coalesced.
+			if (reanchorable.length > 0)
+				this.enqueueReanchor(view.file, reanchorable);
 		} catch (err) {
 			console.error("volvelle: refresh failed", err);
+		}
+	}
+
+	/**
+	 * §11.6 reanchor maintenance: recompute `offset`/`doc_hash` for stale user
+	 * records and rewrite the sidecar. Debounced 10 s, coalesced per file. The
+	 * anchor is never dropped: records whose anchor matches nothing stay put.
+	 *
+	 * @param {TFile} file
+	 * @param {import('./decorations.js').AnnotationSpan[]} spans
+	 */
+	enqueueReanchor(file, spans) {
+		const key = file.path;
+		const pending = this.reanchorQueue.get(key) ?? [];
+		for (const span of spans) {
+			if (!pending.some((s) => s.id === span.id)) pending.push(span);
+		}
+		this.reanchorQueue.set(key, pending);
+		clearTimeout(this.reanchorTimer);
+		this.reanchorTimer = setTimeout(() => {
+			const queue = this.reanchorQueue.get(key);
+			this.reanchorQueue.delete(key);
+			if (queue) this.reanchorRecords(file, queue);
+		}, 10000);
+	}
+
+	/**
+	 * @param {TFile} file
+	 * @param {import('./decorations.js').AnnotationSpan[]} spans
+	 */
+	async reanchorRecords(file, spans) {
+		const sidecarPath = sidecarPathFor(this.settings.annotationsDir, file.path);
+		let existing;
+		try {
+			existing = await this.app.vault.adapter.read(sidecarPath);
+		} catch {
+			return; // sidecar gone: nothing to reanchor
+		}
+		const { docHash } = await this.computeSpansForFile(file);
+		let changed = false;
+		let next = existing;
+		for (const span of spans) {
+			if (span.from < 0 || span.to < span.from) continue;
+			const bytes = new Uint8Array(
+				await this.app.vault.adapter.readBinary(file.path),
+			);
+			const byteMap = createByteMap(new TextDecoder().decode(bytes));
+			const start = byteMap.charToByte(span.from);
+			const end = byteMap.charToByte(span.to);
+			const updated = {
+				...span.record,
+				doc_hash: docHash,
+				offset: `${start},${end - start}`,
+			};
+			const after = upsertRecord(next, updated, {
+				work: workUriFor(this.settings.author, file.basename),
+			});
+			if (after !== next) {
+				next = after;
+				changed = true;
+			}
+		}
+		if (changed) {
+			// The Obsidian DataAdapter has no rename. The write is not atomic;
+			// the temp+rename atomicity of §11.6 stays a host concern when a
+			// rename-capable adapter is available.
+			await this.app.vault.adapter.write(sidecarPath, next);
+			new Notice("Volvelle: reanchored stale annotations");
 		}
 	}
 
@@ -349,7 +451,101 @@ export default class VolvelleAnnotations extends Plugin {
 				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
 				if (mdView?.file) this.deleteAnnotation(id, mdView.file);
 			},
+			onReply: (id) => {
+				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (mdView?.file) this.openReply(mdView.file, span);
+			},
 		});
+	}
+
+	/**
+	 * Compose a threaded reply to an existing annotation (§11.4 `reply_to`).
+	 * The reply inherits the parent's anchor so it renders in context.
+	 *
+	 * @param {TFile} file
+	 * @param {import('./decorations.js').AnnotationSpan} parent
+	 */
+	openReply(file, parent) {
+		new AnnotationComposer(
+			this.app,
+			{
+				anchorRaw: parent.record.anchor ?? "",
+				workUri: workUriFor(this.settings.author, file.basename),
+				docTitle: file.basename,
+				docHash: parent.record.doc_hash,
+				offset: parent.record.offset,
+				prefix: parent.record.prefix,
+				suffix: parent.record.suffix,
+				section: parent.record.section,
+				defaultScope: this.settings.scope,
+				author: this.settings.author,
+				replyTo: parent.id,
+			},
+			async ({ record }) => {
+				await this.writeAnnotation(file, record);
+			},
+		).open();
+	}
+
+	/**
+	 * Flyleaf data (§11.8): whole-document unanchored notes, section
+	 * annotation counts, and inbound `target2` markers from other works'
+	 * sidecars (bounded scan of the sidecar trees).
+	 *
+	 * @param {TFile} file
+	 */
+	async computeFlyleaf(file) {
+		const { spans } = await this.computeSpansForFile(file);
+		const workUri = workUriFor(this.settings.author, file.basename);
+		/** @type {import('./decorations.js').AnnotationSpan[]} */
+		const flyleafNotes = spans.filter((span) => !span.record.anchor);
+		/** @type {Map<string, number>} */
+		const sectionCounts = new Map();
+		for (const span of spans) {
+			if (!span.record.section) continue;
+			sectionCounts.set(
+				span.record.section,
+				(sectionCounts.get(span.record.section) ?? 0) + 1,
+			);
+		}
+		/** @type {Array<{ sidecar: string, anchor: string, record: Record<string, string> }>} */
+		const inbound = [];
+		const sidecars = this.app.vault
+			.getMarkdownFiles()
+			.filter((candidate) =>
+				candidate.path.startsWith(`${this.settings.annotationsDir}/`),
+			);
+		for (const sidecar of sidecars) {
+			if (
+				sidecar.path === sidecarPathFor(this.settings.annotationsDir, file.path)
+			) {
+				continue;
+			}
+			let text = "";
+			try {
+				text = await this.app.vault.adapter.read(sidecar.path);
+			} catch {
+				continue;
+			}
+			const { records } = parseRecfile(text);
+			for (const rec of records.slice(1)) {
+				if (!rec.target2) continue;
+				const target = parseTarget2(rec.target2);
+				if (target.work === workUri) {
+					inbound.push({
+						sidecar: sidecar.path,
+						anchor: target.anchor,
+						record: rec,
+					});
+				}
+			}
+		}
+		return {
+			workUri,
+			flyleafNotes,
+			inbound,
+			sections: Array.from(sectionCounts),
+		};
 	}
 
 	openIndex() {
@@ -369,11 +565,11 @@ export default class VolvelleAnnotations extends Plugin {
  * @param {number} ms
  */
 function debounceRef(fn, ms) {
-	/** @type {number | undefined} */
+	/** @type {any} */
 	let timer;
 	return () => {
-		window.clearTimeout(timer);
-		timer = window.setTimeout(fn, ms);
+		clearTimeout(timer);
+		timer = setTimeout(fn, ms);
 	};
 }
 

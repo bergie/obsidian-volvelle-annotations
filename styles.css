@@ -1,0 +1,21 @@
+
+/* Margin rail cards (§11.7 wide viewport) */
+.cm-editor .volvelle-rail-card {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: 8px;
+	padding: 0 6px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+	opacity: 0.85;
+}
+
+.cm-editor .volvelle-rail-card:hover {
+	opacity: 1;
+	color: var(--text-normal);
+}

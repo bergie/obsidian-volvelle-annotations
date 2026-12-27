@@ -30,7 +30,7 @@ check: node_modules/.install-stamp
 	$(BIN)/tsc --noEmit --checkJs --target es2022 --module nodenext \
 		--moduleResolution nodenext --strict --allowJs --types node
 
-test: node_modules/.install-stamp
+test: node_modules/.install-stamp $(PLUG)/main.js
 	@for t in $(TESTS); do \
 		echo "== $$t"; $(NODE) $$t || exit 1; \
 	done

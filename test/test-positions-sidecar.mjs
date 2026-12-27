@@ -142,3 +142,36 @@ test("removeRecord drops only the target id", () => {
 	assert.ok(records.some((r) => r.id === "h-bb"));
 	assert.equal(removeRecord(text, "h-nope"), null);
 });
+
+import { formatTarget2, parseTarget2 } from "../lib/sidecar.js";
+
+test("parseTarget2 splits work URI and quoted anchor", () => {
+	assert.deepEqual(
+		parseTarget2(
+			'work:bergie/rrcp-spec#"ephemeral relay nodes drop unacked bundles"',
+		),
+		{
+			work: "work:bergie/rrcp-spec",
+			anchor: "ephemeral relay nodes drop unacked bundles",
+		},
+	);
+});
+
+test("parseTarget2 accepts a bare work URI or vault path", () => {
+	assert.deepEqual(parseTarget2("work:bergie/notes"), {
+		work: "work:bergie/notes",
+		anchor: "",
+	});
+	assert.deepEqual(parseTarget2("sys/notes/foo.md"), {
+		work: "sys/notes/foo.md",
+		anchor: "",
+	});
+});
+
+test("formatTarget2 round-trips through parseTarget2", () => {
+	const value = formatTarget2("work:x/y", "custody transfer");
+	assert.deepEqual(parseTarget2(value), {
+		work: "work:x/y",
+		anchor: "custody transfer",
+	});
+});

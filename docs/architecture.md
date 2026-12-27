@@ -65,6 +65,3 @@ Field meanings live in the [spec field table](https://github.com/bergie/volvelle
 
 ## Known limitations
 
-* The composer does not yet write `reply_to` or `target2`.
-* The §11.6 reanchor maintenance job is not implemented. Stale offsets resolve through the fallback search until a record is saved again.
-* The wide-viewport margin rail is not implemented. Pop-up cards serve compact and wide layouts.
