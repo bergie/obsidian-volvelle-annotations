@@ -35,6 +35,20 @@ const GUTTER_ICON_SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="3" y="2" width="4" height="12"/></svg>';
 
 /**
+ * Obsidian's typings do not expose the CodeMirror view on Editor; every
+ * dispatch site narrows through this shape instead of `any`.
+ *
+ * @param {import('obsidian').Editor} editor
+ * @returns {import('@codemirror/view').EditorView | undefined}
+ */
+function cmView(editor) {
+	const holder = /** @type {{ cm?: import('@codemirror/view').EditorView }} */ (
+		/** @type {unknown} */ (editor)
+	);
+	return holder.cm;
+}
+
+/**
  * @typedef {Object} VolvelleSettings
  * @property {string} annotationsDir
  * @property {string} marginDir
@@ -60,15 +74,18 @@ export default class VolvelleAnnotations extends Plugin {
 	refresh = () => {};
 	/** @type {Map<string, import('./decorations.js').AnnotationSpan[]>} */
 	reanchorQueue = new Map();
-	/** @type {any} */
+	/** @type {number | undefined} */
 	reanchorTimer;
 	/** @type {WeakMap<HTMLElement, { file: TFile, spans: import('./decorations.js').AnnotationSpan[] }>}> */
 	previewRegistry = new WeakMap();
-	/** @type {Map<string, { spans: import('./decorations.js').AnnotationSpan[], reanchorable: import('./decorations.js').AnnotationSpan[], docHash: string, docText: string, mtime: number }>}> */
+	/** @type {Map<string, { spans: import('./decorations.js').AnnotationSpan[], reanchorable: import('./decorations.js').AnnotationSpan[], docHash: string, docText: string, mtime: number }>} */
 	spanCache = new Map();
 
 	async onload() {
-		this.settings = Object.assign(this.settings, await this.loadData());
+		const saved = /** @type {Partial<VolvelleSettings>} */ (
+			await this.loadData()
+		);
+		this.settings = Object.assign(this.settings, saved);
 		this.refresh = debounceRef(() => this.refreshActiveView(), 300);
 
 		addIcon("volvelle-glyph", GUTTER_ICON_SVG);
@@ -303,7 +320,7 @@ export default class VolvelleAnnotations extends Plugin {
 					console.error("volvelle: flyleaf compute failed", err);
 				}
 			}
-			const cm = /** @type {any} */ (view.editor).cm;
+			const cm = cmView(view.editor);
 			if (cm) {
 				cm.dispatch({
 					effects: [
@@ -336,8 +353,8 @@ export default class VolvelleAnnotations extends Plugin {
 			if (!pending.some((s) => s.id === span.id)) pending.push(span);
 		}
 		this.reanchorQueue.set(key, pending);
-		clearTimeout(this.reanchorTimer);
-		this.reanchorTimer = setTimeout(() => {
+		window.clearTimeout(this.reanchorTimer);
+		this.reanchorTimer = window.setTimeout(() => {
 			const queue = this.reanchorQueue.get(key);
 			this.reanchorQueue.delete(key);
 			if (queue) this.reanchorRecords(file, queue);
@@ -536,10 +553,7 @@ export default class VolvelleAnnotations extends Plugin {
 	 * (§11.6 fallback), then open the composer.
 	 */
 	openComposerFromReadingView() {
-		const selection =
-			window.getSelection() ??
-			/** @type {any} */ (globalThis).activeDocument?.getSelection() ??
-			null;
+		const selection = activeDocument.getSelection() ?? null;
 		if (!selection || selection.isCollapsed) {
 			new Notice("Select text to annotate first.");
 			return;
@@ -714,7 +728,7 @@ export default class VolvelleAnnotations extends Plugin {
 	 */
 	openPopupForSpan(span, coords) {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-		const cm = view ? /** @type {any} */ (view.editor).cm : null;
+		const cm = view ? cmView(view.editor) : null;
 		let resolved = coords ?? { x: 40, y: 120 };
 		if (cm && span.from >= 0 && !coords) {
 			const cmCoords =
@@ -787,20 +801,20 @@ export default class VolvelleAnnotations extends Plugin {
 		}
 		/** @type {Array<{ sidecar: string, anchor: string, record: Record<string, string> }>} */
 		const inbound = [];
-		const sidecars = this.app.vault
-			.getMarkdownFiles()
-			.filter((candidate) =>
-				candidate.path.startsWith(`${this.settings.annotationsDir}/`),
-			);
-		for (const sidecar of sidecars) {
+		// Scoped walk of the annotations tree only (adapter.list), so the
+		// plugin never enumerates the whole vault.
+		const sidecarPaths = await this.listSidecarPaths(
+			this.settings.annotationsDir,
+		);
+		for (const sidecarPath of sidecarPaths) {
 			if (
-				sidecar.path === sidecarPathFor(this.settings.annotationsDir, file.path)
+				sidecarPath === sidecarPathFor(this.settings.annotationsDir, file.path)
 			) {
 				continue;
 			}
 			let text = "";
 			try {
-				text = await this.app.vault.adapter.read(sidecar.path);
+				text = await this.app.vault.adapter.read(sidecarPath);
 			} catch {
 				continue;
 			}
@@ -810,7 +824,7 @@ export default class VolvelleAnnotations extends Plugin {
 				const target = parseTarget2(rec.target2);
 				if (target.work === workUri) {
 					inbound.push({
-						sidecar: sidecar.path,
+						sidecar: sidecarPath,
 						anchor: target.anchor,
 						record: rec,
 					});
@@ -823,6 +837,36 @@ export default class VolvelleAnnotations extends Plugin {
 			inbound,
 			sections: Array.from(sectionCounts),
 		};
+	}
+
+	/**
+	 * List `.rec` sidecar paths under one directory tree through the
+	 * adapter, without enumerating the whole vault.
+	 *
+	 * @param {string} dir
+	 * @returns {Promise<string[]>}
+	 */
+	async listSidecarPaths(dir) {
+		/** @type {string[]} */
+		const out = [];
+		/** @type {string[]} */
+		const stack = [dir];
+		while (stack.length > 0) {
+			const current = stack.pop();
+			if (!current) continue;
+			/** @type {{ files: string[], folders: string[] }} */
+			let listing;
+			try {
+				listing = await this.app.vault.adapter.list(current);
+			} catch {
+				continue;
+			}
+			for (const path of listing.files) {
+				if (path.endsWith(".rec")) out.push(path);
+			}
+			stack.push(...listing.folders);
+		}
+		return out;
 	}
 
 	openIndex() {
@@ -842,11 +886,11 @@ export default class VolvelleAnnotations extends Plugin {
  * @param {number} ms
  */
 function debounceRef(fn, ms) {
-	/** @type {any} */
+	/** @type {number | undefined} */
 	let timer;
 	return () => {
-		clearTimeout(timer);
-		timer = setTimeout(fn, ms);
+		window.clearTimeout(timer);
+		timer = window.setTimeout(fn, ms);
 	};
 }
 

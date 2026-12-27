@@ -4,14 +4,14 @@
  * passage. Unanchored records group last, flagged `[unanchored]`.
  */
 
-import { ItemView, WorkspaceLeaf } from "obsidian";
-import { gutterGlyphSvg, kindDef } from "../../../lib/kinds.js";
+import { ItemView, MarkdownView } from "obsidian";
+import { gutterGlyphElement, kindDef } from "../../../lib/kinds.js";
 
 export const VIEW_TYPE_ANNOTATIONS = "volvelle-annotations-index";
 
 export class AnnotationsIndexView extends ItemView {
 	/**
-	 * @param {WorkspaceLeaf} leaf
+	 * @param {import('obsidian').WorkspaceLeaf} leaf
 	 * @param {import('./main.js').default} plugin
 	 */
 	constructor(leaf, plugin) {
@@ -78,7 +78,7 @@ export class AnnotationsIndexView extends ItemView {
 			const row = contentEl.createDiv({
 				cls: `volvelle-index-row volvelle-kind-${span.record.kind ?? "comment"}`,
 			});
-			row.innerHTML = gutterGlyphSvg(span.record.kind ?? "comment", 12);
+			row.appendChild(gutterGlyphElement(span.record.kind ?? "comment", 12));
 			const label = kindDef(span.record.kind ?? "comment").label;
 			row.createSpan({ cls: "volvelle-index-kind", text: label });
 			const snippet =
@@ -100,8 +100,8 @@ export class AnnotationsIndexView extends ItemView {
 		const file = this.app.workspace.getActiveFile();
 		if (!file || span.from < 0) return;
 		const leaf = this.app.workspace.getMostRecentLeaf();
-		const view = /** @type {any} */ (leaf?.view);
-		if (!view?.editor) return;
+		const view = leaf?.view;
+		if (!(view instanceof MarkdownView)) return;
 		const editor = view.editor;
 		editor.setSelection(
 			editor.offsetToPos(span.from),

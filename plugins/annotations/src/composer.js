@@ -11,7 +11,7 @@
 
 import { Modal, Notice, Setting } from "obsidian";
 import { annotationId } from "../../../lib/hash.js";
-import { gutterGlyphSvg, KIND_DEFS } from "../../../lib/kinds.js";
+import { gutterGlyphElement, KIND_DEFS } from "../../../lib/kinds.js";
 import { normalize } from "../../../lib/normalize.js";
 
 /**
@@ -121,7 +121,7 @@ export class AnnotationComposer extends Modal {
 						(def.kind === this.selectedKind ? " is-selected" : ""),
 					attr: { "aria-label": def.label, title: def.label },
 				});
-				btn.innerHTML = gutterGlyphSvg(def.kind, 16);
+				btn.appendChild(gutterGlyphElement(def.kind, 16));
 				btn.createSpan({ text: def.label });
 				btn.addEventListener("click", () => {
 					this.selectedKind = def.kind;

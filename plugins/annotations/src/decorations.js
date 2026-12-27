@@ -19,7 +19,7 @@ import {
 	ViewPlugin,
 	WidgetType,
 } from "@codemirror/view";
-import { gutterGlyphSvg } from "../../../lib/kinds.js";
+import { gutterGlyphElement } from "../../../lib/kinds.js";
 
 /**
  * A resolved annotation span, char-indexed for CodeMirror.
@@ -40,8 +40,8 @@ export const setAnnotationsEffect =
 
 const annotationsField =
 	/** @type {import('@codemirror/state').StateField<AnnotationSpan[]>} */ (
-		/** @type {any} */ (StateField).define({
-			create: () => /** @type {AnnotationSpan[]} */ ([]),
+		StateField.define({
+			create: () => [],
 			/** @param {AnnotationSpan[]} value @param {import('@codemirror/state').Transaction} tr */
 			update(value, tr) {
 				for (const effect of tr.effects) {
@@ -109,10 +109,9 @@ export const frontispieceField =
 				}
 				return value;
 			},
-			provide: (/** @type {any} */ f) =>
-				EditorView.decorations.compute([f], (/** @type {any} */ state) =>
-					state.field(f),
-				),
+			provide: (
+				/** @type {import('@codemirror/state').StateField<import('@codemirror/view').DecorationSet>} */ f,
+			) => EditorView.decorations.compute([f], (state) => state.field(f)),
 		})
 	);
 
@@ -156,7 +155,7 @@ export function frontispieceElement(data) {
 	for (const note of data.flyleafNotes) {
 		const row = document.createElement("div");
 		row.className = "volvelle-frontispiece-note";
-		row.innerHTML = gutterGlyphSvg(note.record.kind ?? "comment", 12);
+		row.appendChild(gutterGlyphElement(note.record.kind ?? "comment", 12));
 		const body = document.createElement("span");
 		body.textContent = note.record.body || "(flyleaf note)";
 		row.appendChild(body);
@@ -239,7 +238,7 @@ class RailCardWidget extends WidgetType {
 	toDOM() {
 		const el = document.createElement("span");
 		el.className = "volvelle-rail-card";
-		el.innerHTML = gutterGlyphSvg(this.span.kind, 14);
+		el.appendChild(gutterGlyphElement(this.span.kind, 14));
 		el.addEventListener("mousedown", (/** @type {MouseEvent} */ event) => {
 			event.preventDefault();
 			this.onOpen(this.span);
@@ -317,7 +316,9 @@ const decorationsPlugin = ViewPlugin.fromClass(
 		}
 	},
 	{
-		decorations: /** @type {(v: any) => any} */ ((v) => v.decorations),
+		decorations: (
+			/** @type {{ decorations: import('@codemirror/view').DecorationSet }} */ v,
+		) => v.decorations,
 	},
 );
 
