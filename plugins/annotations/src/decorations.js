@@ -2,8 +2,8 @@
  * CodeMirror 6 decoration layer (reader.md §11.7, proposal §3.2):
  * - solid underlines for human annotations
  * - dotted underlines + mono face for agent marginalia
- * - left gutter column with the §11.5 primary-kind glyph per annotated line
- * - right-side margin rail cards with the §11.5 taxonomy icons (wide views)
+ * - line-end rail cards carrying the §11.5 primary-kind glyph (host
+ *   adaptation: no reserved gutter column, which would indent the text)
  * - §11.8 flyleaf frontispiece as a layout-affecting block decoration above
  *   the first line (provided from a state field: view-plugin decorations
  *   must not introduce block widgets)
@@ -12,12 +12,10 @@
  * vault changes, and remaps stale spans through document changes.
  */
 
-import { RangeSet, StateEffect, StateField } from "@codemirror/state";
+import { StateEffect, StateField } from "@codemirror/state";
 import {
 	Decoration,
 	EditorView,
-	GutterMarker,
-	gutter,
 	ViewPlugin,
 	WidgetType,
 } from "@codemirror/view";
@@ -119,82 +117,26 @@ export const frontispieceField =
 	);
 
 /**
- * §11.7 gutter glyph marker: the primary kind's glyph sprite for a line.
- */
-class KindGlyphMarker extends GutterMarker {
-	/** @param {string} kind */
-	constructor(kind) {
-		super();
-		this.kind = kind;
-	}
-	/** @returns {HTMLElement} */
-	toDOM() {
-		const el = document.createElement("div");
-		el.className = "volvelle-gutter-mark";
-		el.innerHTML = gutterGlyphSvg(this.kind, 12);
-		return el;
-	}
-	/** @param {KindGlyphMarker} other */
-	eq(other) {
-		return other.kind === this.kind;
-	}
-}
-
-/**
- * Build the §11.7 gutter marker set: one glyph per annotated line, placed at
- * the line start, showing the earliest (primary) kind on that line. Unanchored
- * spans (from < 0) have no line and get no marker; the frontispiece lists them.
+ * Pick the primary (earliest) span per anchor line for the §11.7 rail:
+ * one card per line, showing the first annotation kind on that line.
+ * Unanchored spans (from < 0) have no line and get no card; the
+ * frontispiece lists them.
  *
  * @param {AnnotationSpan[]} spans
  * @param {import('@codemirror/state').Text} doc
- * @returns {import('@codemirror/state').RangeSet<KindGlyphMarker>}
+ * @returns {Map<number, AnnotationSpan>} Line end position → primary span.
  */
-function gutterMarkersFor(spans, doc) {
+export function primaryRailSpans(spans, doc) {
 	/** @type {Map<number, AnnotationSpan>} */
-	const primaryPerLine = new Map();
+	const perLine = new Map();
 	for (const span of spans) {
 		if (span.from < 0) continue;
-		const lineFrom = doc.lineAt(span.from).from;
-		const current = primaryPerLine.get(lineFrom);
-		if (!current || span.from < current.from) {
-			primaryPerLine.set(lineFrom, span);
-		}
+		const lineTo = doc.lineAt(span.from).to;
+		const current = perLine.get(lineTo);
+		if (!current || span.from < current.from) perLine.set(lineTo, span);
 	}
-	if (primaryPerLine.size === 0) return RangeSet.empty;
-	/** @type {import('@codemirror/state').Range<KindGlyphMarker>[]} */
-	const markers = [];
-	for (const [lineFrom, span] of primaryPerLine) {
-		markers.push(new KindGlyphMarker(span.kind).range(lineFrom));
-	}
-	return RangeSet.of(markers, true);
+	return perLine;
 }
-
-export const gutterMarkersField =
-	/** @type {import('@codemirror/state').StateField<import('@codemirror/state').RangeSet<KindGlyphMarker>>} */ (
-		StateField.define({
-			create: () => RangeSet.empty,
-			/** @param {import('@codemirror/state').RangeSet<KindGlyphMarker>} value @param {import('@codemirror/state').Transaction} tr */
-			update(value, tr) {
-				const effect = tr.effects.find((e) => e.is(setAnnotationsEffect));
-				if (effect) return gutterMarkersFor(effect.value, tr.state.doc);
-				if (tr.docChanged) return value.map(tr.changes);
-				return value;
-			},
-		})
-	);
-
-/**
- * §11.7: the gutter column shows the primary kind's glyph sprite.
- */
-const kindGutter = gutter({
-	class: "volvelle-gutter",
-	// Design decision: the gutter goes on the right when displayed. A left
-	// column squeezes the note text away from the margin.
-	side: "after",
-	markers: (/** @type {EditorView} */ view) =>
-		view.state.field(gutterMarkersField),
-	initialSpacer: () => new KindGlyphMarker("comment"),
-});
 
 /**
  * Build the §11.8 frontispiece DOM: whole-document unanchored notes,
@@ -335,11 +277,8 @@ function buildDecorations(view) {
 	if (spans.length === 0) return Decoration.none;
 	/** @type {import('@codemirror/state').Range<import('@codemirror/view').Decoration>[]} */
 	const widgets = [];
-	// Margin rail (§11.7): cards aligned to their anchor's line. The margin
-	// mode cycle (On/Off/Flyleaf) filters the spans upstream.
+	// Underlines for spans inside the viewport.
 	for (const { from, to } of view.visibleRanges) {
-		/** @type {Map<number, AnnotationSpan>} */
-		const railPerLine = new Map();
 		for (const span of spans) {
 			if (span.from < 0) continue; // unanchored: no line, no span
 			if (span.to <= from || span.from >= to) continue;
@@ -347,22 +286,18 @@ function buildDecorations(view) {
 			widgets.push(
 				deco.range(Math.max(span.from, from), Math.min(span.to, to)),
 			);
-			const lineTo = view.state.doc.lineAt(span.from).to;
-			if (!railPerLine.has(lineTo)) railPerLine.set(lineTo, span);
 		}
-		for (const [lineTo, span] of railPerLine) {
-			if (lineTo < view.state.doc.length) {
-				widgets.push(
-					Decoration.widget({
-						widget: new RailCardWidget(
-							span,
-							onOpen,
-							view.dom.clientWidth >= 600,
-						),
-						side: 1,
-					}).range(lineTo),
-				);
-			}
+	}
+	// §11.7 margin rail (§11.8 mode cycle filters the spans upstream): one
+	// card per annotated line at the line end, outside the text column.
+	for (const [lineTo, span] of primaryRailSpans(spans, view.state.doc)) {
+		if (lineTo < view.state.doc.length) {
+			widgets.push(
+				Decoration.widget({
+					widget: new RailCardWidget(span, onOpen, view.dom.clientWidth >= 600),
+					side: 1,
+				}).range(lineTo),
+			);
 		}
 	}
 	return Decoration.set(widgets, true);
@@ -446,12 +381,5 @@ const spanEvents = EditorView.domEventHandlers({
  */
 export function buildAnnotationExtension(handlers) {
 	onOpen = handlers.onOpen;
-	return [
-		annotationsField,
-		gutterMarkersField,
-		frontispieceField,
-		kindGutter,
-		decorationsPlugin,
-		spanEvents,
-	];
+	return [annotationsField, frontispieceField, decorationsPlugin, spanEvents];
 }

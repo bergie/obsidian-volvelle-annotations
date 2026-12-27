@@ -122,6 +122,12 @@ export default class VolvelleAnnotations extends Plugin {
 				await this.saveData(this.settings);
 				new Notice(`Volvelle margin mode ${this.settings.marginMode}`);
 				await this.refreshActiveView();
+				// Reading view renders through the post-processor at render
+				// time, so a mode change needs an explicit rerender to apply.
+				const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (active && active.getMode() === "preview") {
+					active.previewMode.rerender(true);
+				}
 			},
 		});
 
@@ -258,16 +264,26 @@ export default class VolvelleAnnotations extends Plugin {
 			// no in-text markers and instead renders the frontispiece block.
 			const mode = this.settings.marginMode || "on";
 			const visible = mode === "on" ? spans : [];
-			/** @type {unknown[]} */
-			const effects = [
-				setAnnotationsEffect.of(visible),
-				setFlyleafEffect.of(null),
-			];
+			// The flyleaf payload computes separately: a failure there must
+			// still dispatch, or the previous flyleaf state would stick.
+			/** @type {import('./decorations.js').FlyleafData | null} */
+			let flyleaf = null;
 			if (mode === "flyleaf") {
-				effects[1] = setFlyleafEffect.of(await this.computeFlyleaf(view.file));
+				try {
+					flyleaf = await this.computeFlyleaf(view.file);
+				} catch (err) {
+					console.error("volvelle: flyleaf compute failed", err);
+				}
 			}
 			const cm = /** @type {any} */ (view.editor).cm;
-			if (cm) cm.dispatch({ effects });
+			if (cm) {
+				cm.dispatch({
+					effects: [
+						setAnnotationsEffect.of(visible),
+						setFlyleafEffect.of(flyleaf),
+					],
+				});
+			}
 			// §11.6 reanchor maintenance: stale offsets the fallback resolved
 			// get rewritten into the user sidecar, debounced and coalesced.
 			if (reanchorable.length > 0)
@@ -385,15 +401,12 @@ export default class VolvelleAnnotations extends Plugin {
 			return;
 		}
 		const { spans } = await this.computeSpansForFile(file);
-		// Limit to spans inside this rendered section (§11.6 load-time).
-		const inSection = section
-			? spans.filter(
-					(span) =>
-						span.from >= section.lineStart && span.to <= section.lineEnd,
-				)
-			: spans;
-		this.previewRegistry.set(el, { file, spans: inSection });
-		decoratePreviewElement(el, inSection, (span, coords) =>
+		// No section filter: the anchor search below is self-contained per
+		// rendered element (it wraps only matches found in that element's
+		// text). The old lineStart/lineEnd filter compared char offsets
+		// against line numbers and dropped every span.
+		this.previewRegistry.set(el, { file, spans });
+		decoratePreviewElement(el, spans, (span, coords) =>
 			this.openPopupForSpan(span, coords),
 		);
 	}

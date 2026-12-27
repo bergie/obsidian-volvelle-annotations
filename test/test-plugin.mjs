@@ -387,35 +387,24 @@ await test("flyleaf mode dispatches the §11.8 frontispiece data", async () => {
 	assert.ok(flyleaf.workUri.startsWith("work:"));
 });
 
-await test("gutter markers hold one primary glyph per annotated line", async () => {
+await test("rail holds one primary card per annotated line", async () => {
 	const { EditorState } = await import("@codemirror/state");
 	const deco = await import("../plugins/annotations/src/decorations.js");
 	const plugin = new VolvelleAnnotations(mockApp);
 	await plugin.onload();
 	const { spans } = await plugin.computeSpansForFile(noteFile);
-	const state = EditorState.create({
-		doc: NOTE,
-		extensions: deco.buildAnnotationExtension({ onOpen() {} }),
-	});
-	const tr = state.update({
-		effects: deco.setAnnotationsEffect.of(spans),
-	});
-	const markers = tr.state.field(deco.gutterMarkersField);
-	/** @type {{from: number, kind: string}[]} */
-	const rows = [];
-	const iter = markers.iter();
-	while (iter.value) {
-		rows.push({ from: iter.from, kind: iter.value.kind });
-		iter.next();
-	}
+	const doc = EditorState.create({ doc: NOTE }).doc;
+	const rail = deco.primaryRailSpans(spans, doc);
 	// Anchored records: fast (highlight) and stale (comment). The flyleaf
-	// and gone records are unanchored (from < 0) and get no gutter marker.
-	assert.equal(rows.length, 2);
-	assert.deepEqual(rows.map((r) => r.kind).sort(), ["comment", "highlight"]);
-	assert.ok(rows[0].from < rows[1].from, "markers in document order");
-	// Each marker sits at a line start.
-	for (const row of rows) {
-		assert.equal(NOTE.slice(row.from - 1, row.from), "\n");
+	// and gone records are unanchored (from < 0) and get no rail card.
+	assert.equal(rail.size, 2);
+	const kinds = Array.from(rail.values())
+		.map((s) => s.kind)
+		.sort();
+	assert.deepEqual(kinds, ["comment", "highlight"]);
+	for (const [lineTo] of rail) {
+		// Each card sits at a line end, before the newline.
+		assert.equal(NOTE.slice(lineTo, lineTo + 1), "\n");
 	}
 });
 

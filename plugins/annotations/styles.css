@@ -152,30 +152,17 @@
 	font-size: var(--font-ui-smaller);
 }
 
-/* §11.7 gutter column on the right (design decision: a left column squeezes
-   the note text away from the margin) */
-.cm-editor .cm-gutters.cm-gutters-after {
-	border-right: none;
-	border-left: 1px solid var(--background-modifier-border);
-}
-
-.cm-gutters .volvelle-gutter {
-	min-width: 20px;
-}
-
-.cm-gutters .volvelle-gutter .volvelle-gutter-mark {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 100%;
-}
-
-/* §11.7 margin rail: line-end annotation cards (glyph chip on narrow views) */
+/* §11.7 glyph chips: line-end rail cards carry the primary kind glyph (host
+   adaptation: no reserved gutter column, which would indent the text) */
 .volvelle-rail-card {
 	margin-left: 10px;
 	color: var(--text-muted);
 	cursor: pointer;
 	vertical-align: -3px;
+}
+
+.volvelle-rail-card:hover {
+	color: var(--text-normal);
 }
 
 /* §11.8 flyleaf frontispiece (block widget above the first line) */
