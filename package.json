@@ -9,7 +9,8 @@
     "test": "make test",
     "lint": "make lint",
     "check": "make check",
-    "build": "make main.js"
+    "build": "make main.js",
+    "version": "node scripts/sync-manifest-version.mjs && git add plugins/annotations/manifest.json"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

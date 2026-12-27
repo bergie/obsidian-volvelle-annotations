@@ -41,7 +41,7 @@ test: node_modules/.install-stamp $(PLUG)/main.js
 	done
 
 lint:
-	$(BIOME) check --write lib $(PLUG)/src test
+	$(BIOME) check --write lib $(PLUG)/src test scripts
 
 clean:
 	rm -f $(PLUG)/main.js
