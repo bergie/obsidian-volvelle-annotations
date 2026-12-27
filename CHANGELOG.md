@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.3.0] - 2026-12-27
 
+### Changed
+
+- Release tagging: the release workflow publishes the community-directory release under the bare version (`0.3.0`) from the v-prefixed tag (`v0.3.0`) that `release-npm` creates; the directory matches release tags without the `v` prefix.
+
 ## [0.2.0] - 2026-12-27
 
 ### Changed

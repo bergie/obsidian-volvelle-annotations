@@ -1,11 +1,14 @@
-# Release: attach the plugin bundle to a GitHub release when the user pushes a
-# tag (v*). This is the only step that publishes; agents never tag or release.
+# Release: attach the plugin bundle to a GitHub release when the user pushes
+# a release tag (v0.3.0). release-npm tags with the npm 'v' prefix, but the
+# community directory matches release tags without it, so the workflow
+# publishes the release under the bare version (0.3.0) at the same commit.
+# This is the only step that publishes; agents never tag or release.
 # Also records the released version in versions.json for update checks.
 name: Release Obsidian plugin
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '[0-9]*']
 
 permissions:
   contents: write
@@ -22,6 +25,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Resolve release tag
+        run: echo "RELEASE_TAG=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
       - name: Verify manifest version matches the tag
         run: |
@@ -69,6 +75,8 @@ jobs:
       - name: Create GitHub release
         uses: ncipollo/release-action@v1
         with:
+          tag: ${{ env.RELEASE_TAG }}
+          commitish: ${{ github.sha }}
           artifacts: 'plugins/annotations/main.js,manifest.json,plugins/annotations/styles.css'
           token: ${{ secrets.GITHUB_TOKEN }}
           allowUpdates: true
