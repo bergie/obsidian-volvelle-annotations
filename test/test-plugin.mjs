@@ -56,7 +56,6 @@ class Plugin {
 class MarkdownView {}
 
 class Modal {
-	constructor() {}
 	open() {}
 	close() {}
 }
@@ -69,8 +68,6 @@ class PluginSettingTab {
 	}
 }
 class Setting {
-	// eslint-disable-next-line no-unused-private-class-members
-	constructor() {}
 	setName() {
 		return this;
 	}
@@ -116,10 +113,12 @@ const originalLoad = /** @type {any} */ (Module)._load;
 /** @type {boolean} */
 let hooked = false;
 if (!hooked) {
-	/** @type {any} */ (Module)._load = function (/** @type {string} */ request) {
+	/** @type {any} */ (Module)._load = function (
+		/** @type {string} */ request,
+		.../** @type {any[]} */ args
+	) {
 		if (request === "obsidian") return obsidianMock;
-		// @ts-expect-error inner call signature
-		return originalLoad.apply(this, arguments);
+		return originalLoad.apply(this, [request, ...args]);
 	};
 	hooked = true;
 }
@@ -181,7 +180,7 @@ function serializeSidecar() {
 		const lines = Object.entries(rec).map(([k, v]) => `${k}: ${v}`);
 		blocks.push(lines.join("\n"));
 	}
-	return blocks.join("\n\n") + "\n";
+	return `${blocks.join("\n\n")}\n`;
 }
 
 const writtenSidecars = [];
@@ -214,11 +213,11 @@ const mockApp = {
 					path.endsWith("test-note.rec")
 				)
 					return serializeSidecar();
-				throw new Error("missing sidecar: " + path);
+				throw new Error(`missing sidecar: ${path}`);
 			},
 			async readBinary(path) {
 				if (path === noteFile.path) return bytesFromText(NOTE).buffer;
-				throw new Error("missing file: " + path);
+				throw new Error(`missing file: ${path}`);
 			},
 			async write(path, text) {
 				writtenSidecars.push({ path, text });
@@ -251,7 +250,7 @@ async function test(name, fn) {
 		console.log(`ok ${n} - ${name}`);
 	} catch (err) {
 		console.log(`not ok ${n} - ${name}`);
-		console.log(String((err && err.stack) || err));
+		console.log(String(err?.stack || err));
 		process.exitCode = 1;
 	}
 }
@@ -260,13 +259,14 @@ const pluginModule = await (async () => {
 	// The repo is "type": "module" but the bundle is CJS; copy it to a .cjs
 	// so node's loader treats it the way Obsidian's does.
 	const { readFileSync, writeFileSync, mkdirSync } = await import("node:fs");
-	mkdirSync(new URL("./tmp/", import.meta.url), { recursive: true });
-	const bundle = new URL("./tmp/bundle-under-test.cjs", import.meta.url);
+	const dir = new URL("./tmp/", import.meta.url);
+	mkdirSync(dir, { recursive: true });
+	const bundle = new URL("bundle-under-test.cjs", dir).pathname;
 	writeFileSync(
 		bundle,
 		readFileSync(new URL("../plugins/annotations/main.js", import.meta.url)),
 	);
-	return require(bundle.pathname);
+	return require(bundle);
 })();
 const VolvelleAnnotations = pluginModule.default;
 
@@ -309,20 +309,17 @@ await test("unanchored spans never reach a gutter lineAt crash", async () => {
 	const plugin = new VolvelleAnnotations(mockApp);
 	await plugin.onload();
 	const { spans } = await plugin.computeSpansForFile(noteFile);
-	const cm = activeView.editor.cm;
-	const field = [];
 	// Simulate the gutter lineMarker callback over every annotation.
 	for (const span of spans) {
 		if (span.from < 0) continue; // the guard under test
 		assert.ok(span.from <= NOTE.length);
 	}
-	assert.equal(field.length, 0);
 });
 
 await test("reanchor rewrites stale offsets into the user sidecar", async () => {
 	const plugin = new VolvelleAnnotations(mockApp);
 	await plugin.onload();
-	const { spans, reanchorable } = await plugin.computeSpansForFile(noteFile);
+	const { reanchorable } = await plugin.computeSpansForFile(noteFile);
 	const stale = reanchorable.find(
 		(/** @type {any} */ s) => s.id === "h-stale0000000002",
 	);

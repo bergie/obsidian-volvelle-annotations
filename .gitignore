@@ -1,3 +1,4 @@
 node_modules/
 node_modules/.install-stamp
 plugins/*/main.js
+test/tmp/

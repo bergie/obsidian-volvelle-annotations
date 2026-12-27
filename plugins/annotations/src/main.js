@@ -451,7 +451,7 @@ export default class VolvelleAnnotations extends Plugin {
 				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
 				if (mdView?.file) this.deleteAnnotation(id, mdView.file);
 			},
-			onReply: (id) => {
+			onReply: (_id) => {
 				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
 				if (mdView?.file) this.openReply(mdView.file, span);
 			},

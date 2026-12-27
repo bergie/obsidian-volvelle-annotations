@@ -1368,7 +1368,7 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
         const mdView = this.app.workspace.getActiveViewOfType(import_obsidian4.MarkdownView);
         if (mdView?.file) this.deleteAnnotation(id, mdView.file);
       },
-      onReply: (id) => {
+      onReply: (_id) => {
         const mdView = this.app.workspace.getActiveViewOfType(import_obsidian4.MarkdownView);
         if (mdView?.file) this.openReply(mdView.file, span);
       }
