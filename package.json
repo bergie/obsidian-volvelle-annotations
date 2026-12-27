@@ -1,0 +1,20 @@
+{
+  "name": "obsidian-volvelle",
+  "version": "0.1.0",
+  "description": "Volvelle annotations, highlights, and marginalia engine for Obsidian",
+  "license": "EUPL-1.2",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "test": "make test",
+    "lint": "make lint",
+    "check": "make check",
+    "build": "make main.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "obsidian": "^1.9.12",
+    "typescript": "^5.9.0",
+    "@types/node": "^24.0.0"
+  }
+}
