@@ -55,11 +55,11 @@ Identifiers are deterministic: `id = "h-" + FNV-1a-64(work-uri + "\0" + normaliz
 
 Select text in a note, then run one of these commands:
 
-* **Annotate selection**: open the composer. Pick a kind and write a body. An empty body saves a pure highlight.
+* **Annotate selection**: open the composer. Pick a kind and write a body. An empty body saves a pure highlight. Works in Live Preview and in Reading mode.
 * **Toggle margin mode**: show or hide all annotations.
 * **Show annotations index**: open the sidebar list for the active note. Click a row to jump to the passage.
 
-Click a highlighted span to open a pop-up card with the body, author, and date. Edit or delete the record from the card.
+Annotations render in Live Preview and in Reading mode. Click a highlighted span to open a pop-up card with the body, author, and date. Edit or delete the record from the card.
 
 ## Settings
 

@@ -8,7 +8,11 @@ import { addIcon, MarkdownView, Notice, Plugin, TFile } from "obsidian";
 import { normalizeWithMap } from "../../../lib/normalize.js";
 import { createByteMap } from "../../../lib/positions.js";
 import { parseRecfile } from "../../../lib/recfile.js";
-import { computeDocHash, resolveAnnotation } from "../../../lib/resolve.js";
+import {
+	computeDocHash,
+	findInNormalized,
+	resolveAnnotation,
+} from "../../../lib/resolve.js";
 import {
 	parseTarget2,
 	removeRecord,
@@ -23,6 +27,7 @@ import {
 } from "./decorations.js";
 import { AnnotationsIndexView, VIEW_TYPE_ANNOTATIONS } from "./index-view.js";
 import { AnnotationPopup } from "./popup.js";
+import { decoratePreviewElement } from "./reading.js";
 
 const GUTTER_ICON_SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="3" y="2" width="4" height="12"/></svg>';
@@ -55,6 +60,10 @@ export default class VolvelleAnnotations extends Plugin {
 	reanchorQueue = new Map();
 	/** @type {any} */
 	reanchorTimer;
+	/** @type {WeakMap<HTMLElement, { file: TFile, spans: import('./decorations.js').AnnotationSpan[] }>}> */
+	previewRegistry = new WeakMap();
+	/** @type {Map<string, { spans: import('./decorations.js').AnnotationSpan[], reanchorable: import('./decorations.js').AnnotationSpan[], docHash: string, docText: string, mtime: number }>}> */
+	spanCache = new Map();
 
 	async onload() {
 		this.settings = Object.assign(this.settings, await this.loadData());
@@ -78,10 +87,23 @@ export default class VolvelleAnnotations extends Plugin {
 		this.addCommand({
 			id: "annotate-selection",
 			name: "Annotate selection",
-			/** @param {boolean} checking @param {import('obsidian').Editor} editor @param {import('obsidian').MarkdownView | import('obsidian').MarkdownFileInfo} ctx */
-			editorCheckCallback: (checking, editor, ctx) => {
-				if (checking) return !!editor.getSelection();
-				this.openComposer(ctx.file ?? null);
+			/** @param {boolean} checking */
+			checkCallback: (checking) => {
+				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (!mdView?.file) return false;
+				const inEditor = mdView.getMode() === "source";
+				const hasSelection = inEditor
+					? !!mdView.editor.getSelection()
+					: !!window.getSelection()?.toString().trim();
+				if (!hasSelection) return false;
+				if (!checking) {
+					if (inEditor) {
+						this.openComposer(mdView.file);
+					} else {
+						this.openComposerFromReadingView();
+					}
+				}
+				return true;
 			},
 		});
 
@@ -119,6 +141,10 @@ export default class VolvelleAnnotations extends Plugin {
 		this.registerEvent(this.app.vault.on("delete", () => this.refresh()));
 		this.registerEvent(this.app.vault.on("rename", () => this.refresh()));
 
+		this.registerMarkdownPostProcessor((el, ctx) => {
+			this.decorateReadingView(el, ctx);
+		});
+
 		this.app.workspace.onLayoutReady(() => this.refreshActiveView());
 	}
 
@@ -134,6 +160,10 @@ export default class VolvelleAnnotations extends Plugin {
 	 * @returns {Promise<{ spans: import('./decorations.js').AnnotationSpan[], reanchorable: import('./decorations.js').AnnotationSpan[], docHash: string, docText: string }>}
 	 */
 	async computeSpansForFile(file) {
+		// Per-file cache keyed by mtime: the MarkdownPostProcessor runs per
+		// rendered block and re-reads would dominate otherwise.
+		const cached = this.spanCache.get(file.path);
+		if (cached && cached.mtime === file.stat.mtime) return cached;
 		/** @type {import('./decorations.js').AnnotationSpan[]} */
 		const spans = [];
 		/** @type {import('./decorations.js').AnnotationSpan[]} */
@@ -202,7 +232,15 @@ export default class VolvelleAnnotations extends Plugin {
 				}
 			}
 		}
-		return { spans, reanchorable, docHash, docText };
+		const result = {
+			spans,
+			reanchorable,
+			docHash,
+			docText,
+			mtime: file.stat.mtime,
+		};
+		this.spanCache.set(file.path, result);
+		return result;
 	}
 
 	/**
@@ -302,6 +340,50 @@ export default class VolvelleAnnotations extends Plugin {
 	}
 
 	/**
+	 * Reading mode (MarkdownPostProcessor): register spans on each rendered
+	 * block and keep a registry so selections in rendered view can compose.
+	 *
+	 * @param {HTMLElement} el
+	 * @param {import('obsidian').MarkdownPostProcessorContext} ctx
+	 */
+	decorateReadingView(el, ctx) {
+		if (!(el instanceof HTMLElement)) return;
+		if (
+			el.closest(".volvelle-popup") ||
+			el.closest(".volvelle-composer-preview")
+		)
+			return;
+		const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+		if (!(file instanceof TFile)) return;
+		this.decorateReadingElement(el, ctx, file).catch((err) =>
+			console.error("volvelle: reading decorate failed", err),
+		);
+	}
+
+	/**
+	 * @param {HTMLElement} el
+	 * @param {import('obsidian').MarkdownPostProcessorContext} ctx
+	 * @param {TFile} file
+	 */
+	async decorateReadingElement(el, ctx, file) {
+		const mode = this.settings.marginMode || "on";
+		if (mode === "flyleaf") return; // no in-text markers in flyleaf mode
+		const { spans } = await this.computeSpansForFile(file);
+		// Limit to spans inside this rendered section (§11.6 load-time).
+		const section = ctx.getSectionInfo(el);
+		const inSection = section
+			? spans.filter(
+					(span) =>
+						span.from >= section.lineStart && span.to <= section.lineEnd,
+				)
+			: spans;
+		this.previewRegistry.set(el, { file, spans: inSection });
+		decoratePreviewElement(el, inSection, (span, coords) =>
+			this.openPopupForSpan(span, coords),
+		);
+	}
+
+	/**
 	 * Compose a new annotation from the current editor selection (§11.8).
 	 *
 	 * @param {TFile | null} file
@@ -361,6 +443,120 @@ export default class VolvelleAnnotations extends Plugin {
 				defaultScope: this.settings.scope,
 				author: this.settings.author,
 				replyTo: "",
+			},
+			async ({ record }) => {
+				await this.writeAnnotation(file, record);
+			},
+		).open();
+	}
+
+	/**
+	 * Compose from a text selection in Reading mode: map the rendered DOM
+	 * selection back to source offsets through the normalized-stream search
+	 * (§11.6 fallback), then open the composer.
+	 */
+	openComposerFromReadingView() {
+		const selection =
+			window.getSelection() ??
+			/** @type {any} */ (globalThis).activeDocument?.getSelection() ??
+			null;
+		if (!selection || selection.isCollapsed) {
+			new Notice("Select text to annotate first.");
+			return;
+		}
+		// Walk up from the selection to the nearest registered preview block.
+		const anchorEl =
+			selection.anchorNode instanceof HTMLElement
+				? selection.anchorNode
+				: selection.anchorNode?.parentElement;
+		/** @type {HTMLElement | null} */
+		let blockEl = anchorEl ?? null;
+		while (blockEl && !this.previewRegistry.has(blockEl)) {
+			blockEl = blockEl.parentElement;
+		}
+		const registered = blockEl ? this.previewRegistry.get(blockEl) : null;
+		if (!registered || !blockEl) {
+			new Notice("Select text inside the rendered note.");
+			return;
+		}
+
+		const { file } = registered;
+		this.decorateSelectionRange(blockEl, selection, file).catch((err) =>
+			console.error("volvelle: compose from reading failed", err),
+		);
+	}
+
+	/**
+	 * @param {HTMLElement} blockEl
+	 * @param {Selection} selection
+	 * @param {TFile} file
+	 */
+	async decorateSelectionRange(blockEl, selection, file) {
+		const { buildRenderedIndex } = await import("./reading.js");
+		const { text: rendered, chars } = buildRenderedIndex(blockEl);
+		// Locate the selection range in the rendered char index.
+		let startChar = -1;
+		let endChar = -1;
+		for (let i = 0; i < chars.length; i++) {
+			if (
+				chars[i].node === selection.anchorNode &&
+				chars[i].offset === selection.anchorOffset
+			)
+				startChar = i;
+			if (
+				chars[i].node === selection.focusNode &&
+				chars[i].offset === selection.focusOffset
+			)
+				endChar = i + 1;
+		}
+		if (startChar === -1 || endChar === -1 || endChar <= startChar) {
+			new Notice("Volvelle: selection could not be mapped to the note text.");
+			return;
+		}
+		const { docHash, docText } = await this.computeSpansForFile(file);
+		const needle = rendered.slice(startChar, endChar);
+		const before = rendered.slice(Math.max(0, startChar - 24), startChar);
+		const after = rendered.slice(endChar, endChar + 24);
+		const { normalizeWithMap, normalize } = await import(
+			"../../../lib/normalize.js"
+		);
+		const { text: normDoc, offsets } = normalizeWithMap(docText);
+		const match = findInNormalized(
+			normDoc,
+			normalize(needle),
+			normalize(before),
+			normalize(after),
+		);
+		if (match === null) {
+			new Notice("Volvelle: selection not found in the note source.");
+			return;
+		}
+		// Normalized-stream span -> raw source bytes -> anchor text.
+		const startByte = offsets[match.start];
+		const endByte = offsets[match.end] ?? offsets[offsets.length - 1];
+		const byteMap = createByteMap(docText);
+		const fromChar = byteMap.byteToChar(startByte);
+		const anchorRaw = docText.slice(
+			byteMap.charToByte(byteMap.byteToChar(startByte)),
+			byteMap.charToByte(byteMap.byteToChar(endByte)),
+		);
+		const section = deriveSection(docText, fromChar);
+		const prefix = normDoc.slice(Math.max(0, match.start - 24), match.start);
+		const suffix = normDoc.slice(match.end, match.end + 24);
+
+		new AnnotationComposer(
+			this.app,
+			{
+				anchorRaw,
+				workUri: workUriFor(this.settings.author, file.basename),
+				docTitle: file.basename,
+				docHash,
+				offset: `${startByte},${endByte - startByte}`,
+				prefix,
+				suffix,
+				section,
+				defaultScope: this.settings.scope,
+				author: this.settings.author,
 			},
 			async ({ record }) => {
 				await this.writeAnnotation(file, record);
@@ -431,22 +627,23 @@ export default class VolvelleAnnotations extends Plugin {
 	}
 
 	/**
-	 * Open the popup card for a span near its editor coordinates.
+	 * Open the popup card for a span near its editor or click coordinates.
 	 *
 	 * @param {import('./decorations.js').AnnotationSpan} span
+	 * @param {{ x: number, y: number }} [coords] - Click coordinates; CM coords when absent.
 	 */
-	openPopupForSpan(span) {
+	openPopupForSpan(span, coords) {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 		const cm = view ? /** @type {any} */ (view.editor).cm : null;
-		let coords = { x: 40, y: 120 };
-		if (cm && span.from >= 0) {
+		let resolved = coords ?? { x: 40, y: 120 };
+		if (cm && span.from >= 0 && !coords) {
 			const cmCoords =
 				/** @type {{ left: number, bottom: number } | undefined} */ (
 					cm.coordsAtPos(span.from)
 				);
-			if (cmCoords) coords = { x: cmCoords.left, y: cmCoords.bottom };
+			if (cmCoords) resolved = { x: cmCoords.left, y: cmCoords.bottom };
 		}
-		this.popup.show(span, coords, this.app, {
+		this.popup.show(span, resolved, this.app, {
 			onDelete: (id) => {
 				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
 				if (mdView?.file) this.deleteAnnotation(id, mdView.file);

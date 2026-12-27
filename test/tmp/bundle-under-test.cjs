@@ -3,6 +3,9 @@ var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -17,30 +20,14 @@ var __copyProps = (to, from, except, desc) => {
 };
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-// plugins/annotations/src/main.js
-var main_exports = {};
-__export(main_exports, {
-  default: () => VolvelleAnnotations
-});
-module.exports = __toCommonJS(main_exports);
-var import_obsidian4 = require("obsidian");
-
 // lib/normalize.js
-var CURLY_MAP = new Map(
-  Object.entries({
-    "‘": "'",
-    "’": "'",
-    "‚": "'",
-    "‛": "'",
-    "“": '"',
-    "”": '"',
-    "„": '"',
-    "‟": '"',
-    "–": "-",
-    "—": "-",
-    "−": "-"
-  })
-);
+var normalize_exports = {};
+__export(normalize_exports, {
+  bytesFromText: () => bytesFromText,
+  normalize: () => normalize,
+  normalizeWithMap: () => normalizeWithMap,
+  textFromBytes: () => textFromBytes
+});
 function normalizeWithMap(raw) {
   const kept = [];
   let bytePos = 0;
@@ -161,6 +148,30 @@ function normalize(text) {
 function bytesFromText(text) {
   return new TextEncoder().encode(text);
 }
+function textFromBytes(bytes) {
+  return new TextDecoder().decode(bytes);
+}
+var CURLY_MAP;
+var init_normalize = __esm({
+  "lib/normalize.js"() {
+    "use strict";
+    CURLY_MAP = new Map(
+      Object.entries({
+        "‘": "'",
+        "’": "'",
+        "‚": "'",
+        "‛": "'",
+        "“": '"',
+        "”": '"',
+        "„": '"',
+        "‟": '"',
+        "–": "-",
+        "—": "-",
+        "−": "-"
+      })
+    );
+  }
+});
 
 // lib/positions.js
 function createByteMap(text) {
@@ -212,50 +223,13 @@ function createByteMap(text) {
     }
   };
 }
-
-// lib/recfile.js
-function parseRecfile(text) {
-  const result = { descriptor: null, records: [] };
-  let current = null;
-  for (const rawLine of text.split("\n")) {
-    const line = rawLine.trimEnd();
-    if (line === "" || line === "\r") {
-      current = null;
-      continue;
-    }
-    if (line.startsWith("#")) continue;
-    if (line.startsWith("%rec:")) {
-      result.descriptor = line.slice("%rec:".length).trim();
-      continue;
-    }
-    const sep = line.indexOf(":");
-    if (sep === -1) continue;
-    const key = line.slice(0, sep);
-    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) continue;
-    const value = line.slice(sep + 1).trimStart();
-    if (current === null) {
-      current = {};
-      result.records.push(current);
-    }
-    current[key] = value;
+var init_positions = __esm({
+  "lib/positions.js"() {
+    "use strict";
   }
-  return result;
-}
-function serializeRecfile(records, descriptor) {
-  const blocks = [];
-  if (descriptor) {
-    blocks.push(`%rec: ${descriptor}`);
-  }
-  for (const record of records) {
-    const lines = Object.entries(record).map(([k, v]) => `${k}: ${v}`);
-    blocks.push(lines.join("\n"));
-  }
-  return `${blocks.join("\n\n")}
-`;
-}
+});
 
 // lib/hash.js
-var MASK64 = (1n << 64n) - 1n;
 function fnv1a64Bytes(bytes) {
   let hash = 0xcbf29ce484222325n;
   for (const byte of bytes) {
@@ -270,6 +244,14 @@ function fnv1a64(text) {
 function annotationId(workUri, anchorText) {
   return `h-${fnv1a64(`${workUri}\0${anchorText}`)}`;
 }
+var MASK64;
+var init_hash = __esm({
+  "lib/hash.js"() {
+    "use strict";
+    init_normalize();
+    MASK64 = (1n << 64n) - 1n;
+  }
+});
 
 // lib/resolve.js
 function computeDocHash(fileBytes) {
@@ -341,6 +323,176 @@ function findInNormalized(normDoc, normAnchor, prefix, suffix) {
   }
   return best ? { start: best.start, end: best.end } : null;
 }
+var init_resolve = __esm({
+  "lib/resolve.js"() {
+    "use strict";
+    init_hash();
+    init_normalize();
+    init_hash();
+  }
+});
+
+// plugins/annotations/src/reading.js
+var reading_exports = {};
+__export(reading_exports, {
+  buildRenderedIndex: () => buildRenderedIndex,
+  decoratePreviewElement: () => decoratePreviewElement
+});
+function buildRenderedIndex(root) {
+  const textParts = [];
+  const chars = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    const value = node.nodeValue ?? "";
+    const textNode = (
+      /** @type {Text} */
+      node
+    );
+    for (let i = 0; i < value.length; i++) {
+      chars.push({ node: textNode, offset: i });
+      textParts.push(value[i]);
+    }
+    node = walker.nextNode();
+  }
+  return { text: textParts.join(""), chars };
+}
+function wrapCharRange(chars, startChar, endChar, span) {
+  const classes = `volvelle-annotation ${span.agent ? "volvelle-agent" : "volvelle-human"}`;
+  let open = null;
+  for (let i = startChar; i < endChar; i++) {
+    const char = chars[i];
+    if (!char) continue;
+    const previous = chars[i - 1];
+    const sameNode = previous && previous.node === char.node && previous.offset + 1 === char.offset;
+    if (open && sameNode) {
+      open.setEnd(char.node, char.offset + 1);
+      continue;
+    }
+    if (open) {
+      wrapRange(open, classes, span);
+      open = null;
+    }
+    open = document.createRange();
+    open.setStart(char.node, char.offset);
+    open.setEnd(char.node, char.offset + 1);
+  }
+  if (open) wrapRange(open, classes, span);
+}
+function wrapRange(range, classes, span) {
+  const el = document.createElement("span");
+  el.className = classes;
+  el.dataset.annotationId = span.id;
+  try {
+    range.surroundContents(el);
+  } catch {
+    range.insertNode(el);
+  }
+}
+function decoratePreviewElement(el, spans, onOpen2) {
+  if (spans.length === 0) return;
+  if (el.closest(".volvelle-popup") || el.closest(".volvelle-composer-preview")) return;
+  const { text: rendered, chars } = buildRenderedIndex(el);
+  if (!rendered.trim()) return;
+  const { text: normRendered, offsets } = normalizeWithMap(rendered);
+  const byteMap = createByteMap(rendered);
+  const byId = /* @__PURE__ */ new Map();
+  for (const span of spans) {
+    if (!span.record.anchor || span.from < 0) continue;
+    const match = findInNormalized(
+      normRendered,
+      normalize(span.record.anchor),
+      span.record.prefix,
+      span.record.suffix
+    );
+    if (match === null) continue;
+    const startChar = byteMap.byteToChar(offsets[match.start]);
+    const endByte = offsets[match.end] ?? offsets[offsets.length - 1];
+    const endChar = byteMap.byteToChar(endByte);
+    if (endChar <= startChar) continue;
+    wrapCharRange(chars, startChar, endChar, span);
+    byId.set(span.id, span);
+  }
+  if (byId.size > 0) {
+    el.addEventListener("click", (event) => {
+      const target = (
+        /** @type {HTMLElement} */
+        event.target
+      );
+      const marker = (
+        /** @type {HTMLElement} */
+        target.closest(".volvelle-annotation")
+      );
+      if (!marker?.dataset.annotationId) return;
+      const span = byId.get(marker.dataset.annotationId);
+      if (!span) return;
+      event.preventDefault();
+      onOpen2(span, { x: event.clientX, y: event.clientY });
+    });
+  }
+}
+var init_reading = __esm({
+  "plugins/annotations/src/reading.js"() {
+    "use strict";
+    init_normalize();
+    init_positions();
+    init_resolve();
+  }
+});
+
+// plugins/annotations/src/main.js
+var main_exports = {};
+__export(main_exports, {
+  default: () => VolvelleAnnotations
+});
+module.exports = __toCommonJS(main_exports);
+var import_obsidian4 = require("obsidian");
+init_normalize();
+init_positions();
+
+// lib/recfile.js
+function parseRecfile(text) {
+  const result = { descriptor: null, records: [] };
+  let current = null;
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trimEnd();
+    if (line === "" || line === "\r") {
+      current = null;
+      continue;
+    }
+    if (line.startsWith("#")) continue;
+    if (line.startsWith("%rec:")) {
+      result.descriptor = line.slice("%rec:".length).trim();
+      continue;
+    }
+    const sep = line.indexOf(":");
+    if (sep === -1) continue;
+    const key = line.slice(0, sep);
+    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) continue;
+    const value = line.slice(sep + 1).trimStart();
+    if (current === null) {
+      current = {};
+      result.records.push(current);
+    }
+    current[key] = value;
+  }
+  return result;
+}
+function serializeRecfile(records, descriptor) {
+  const blocks = [];
+  if (descriptor) {
+    blocks.push(`%rec: ${descriptor}`);
+  }
+  for (const record of records) {
+    const lines = Object.entries(record).map(([k, v]) => `${k}: ${v}`);
+    blocks.push(lines.join("\n"));
+  }
+  return `${blocks.join("\n\n")}
+`;
+}
+
+// plugins/annotations/src/main.js
+init_resolve();
 
 // lib/sidecar.js
 function sidecarPathFor(baseDir, notePath) {
@@ -394,6 +546,7 @@ function parseTarget2(target2) {
 
 // plugins/annotations/src/composer.js
 var import_obsidian = require("obsidian");
+init_hash();
 
 // lib/kinds.js
 var KIND_DEFS = [
@@ -459,6 +612,7 @@ function gutterGlyphSvg(kind, size = 16) {
 }
 
 // plugins/annotations/src/composer.js
+init_normalize();
 function isoLocal(date) {
   const offset = -date.getTimezoneOffset();
   const sign = offset >= 0 ? "+" : "-";
@@ -962,6 +1116,7 @@ var AnnotationPopup = class {
 };
 
 // plugins/annotations/src/main.js
+init_reading();
 var import_obsidian5 = require("obsidian");
 var GUTTER_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="3" y="2" width="4" height="12"/></svg>';
 var VolvelleAnnotations = class extends import_obsidian4.Plugin {
@@ -983,6 +1138,10 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
   reanchorQueue = /* @__PURE__ */ new Map();
   /** @type {any} */
   reanchorTimer;
+  /** @type {WeakMap<HTMLElement, { file: TFile, spans: import('./decorations.js').AnnotationSpan[] }>}> */
+  previewRegistry = /* @__PURE__ */ new WeakMap();
+  /** @type {Map<string, { spans: import('./decorations.js').AnnotationSpan[], reanchorable: import('./decorations.js').AnnotationSpan[], docHash: string, docText: string, mtime: number }>}> */
+  spanCache = /* @__PURE__ */ new Map();
   async onload() {
     this.settings = Object.assign(this.settings, await this.loadData());
     this.refresh = debounceRef(() => this.refreshActiveView(), 300);
@@ -1000,10 +1159,21 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
     this.addCommand({
       id: "annotate-selection",
       name: "Annotate selection",
-      /** @param {boolean} checking @param {import('obsidian').Editor} editor @param {import('obsidian').MarkdownView | import('obsidian').MarkdownFileInfo} ctx */
-      editorCheckCallback: (checking, editor, ctx) => {
-        if (checking) return !!editor.getSelection();
-        this.openComposer(ctx.file ?? null);
+      /** @param {boolean} checking */
+      checkCallback: (checking) => {
+        const mdView = this.app.workspace.getActiveViewOfType(import_obsidian4.MarkdownView);
+        if (!mdView?.file) return false;
+        const inEditor = mdView.getMode() === "source";
+        const hasSelection = inEditor ? !!mdView.editor.getSelection() : !!window.getSelection()?.toString().trim();
+        if (!hasSelection) return false;
+        if (!checking) {
+          if (inEditor) {
+            this.openComposer(mdView.file);
+          } else {
+            this.openComposerFromReadingView();
+          }
+        }
+        return true;
       }
     });
     this.addCommand({
@@ -1034,6 +1204,9 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
     );
     this.registerEvent(this.app.vault.on("delete", () => this.refresh()));
     this.registerEvent(this.app.vault.on("rename", () => this.refresh()));
+    this.registerMarkdownPostProcessor((el, ctx) => {
+      this.decorateReadingView(el, ctx);
+    });
     this.app.workspace.onLayoutReady(() => this.refreshActiveView());
   }
   onunload() {
@@ -1047,6 +1220,8 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
    * @returns {Promise<{ spans: import('./decorations.js').AnnotationSpan[], reanchorable: import('./decorations.js').AnnotationSpan[], docHash: string, docText: string }>}
    */
   async computeSpansForFile(file) {
+    const cached = this.spanCache.get(file.path);
+    if (cached && cached.mtime === file.stat.mtime) return cached;
     const spans = [];
     const reanchorable = [];
     const bytes = await this.app.vault.adapter.readBinary(file.path);
@@ -1103,7 +1278,9 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
         }
       }
     }
-    return { spans, reanchorable, docHash, docText };
+    const result = { spans, reanchorable, docHash, docText, mtime: file.stat.mtime };
+    this.spanCache.set(file.path, result);
+    return result;
   }
   /**
    * Dispatch resolved spans to the active CodeMirror editor.
@@ -1190,6 +1367,42 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
     }
   }
   /**
+   * Reading mode (MarkdownPostProcessor): register spans on each rendered
+   * block and keep a registry so selections in rendered view can compose.
+   *
+   * @param {HTMLElement} el
+   * @param {import('obsidian').MarkdownPostProcessorContext} ctx
+   */
+  decorateReadingView(el, ctx) {
+    if (!(el instanceof HTMLElement)) return;
+    if (el.closest(".volvelle-popup") || el.closest(".volvelle-composer-preview")) return;
+    const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+    if (!(file instanceof import_obsidian4.TFile)) return;
+    this.decorateReadingElement(el, ctx, file).catch(
+      (err) => console.error("volvelle: reading decorate failed", err)
+    );
+  }
+  /**
+   * @param {HTMLElement} el
+   * @param {import('obsidian').MarkdownPostProcessorContext} ctx
+   * @param {TFile} file
+   */
+  async decorateReadingElement(el, ctx, file) {
+    const mode = this.settings.marginMode || "on";
+    if (mode === "flyleaf") return;
+    const { spans } = await this.computeSpansForFile(file);
+    const section = ctx.getSectionInfo(el);
+    const inSection = section ? spans.filter(
+      (span) => span.from >= section.lineStart && span.to <= section.lineEnd
+    ) : spans;
+    this.previewRegistry.set(el, { file, spans: inSection });
+    decoratePreviewElement(
+      el,
+      inSection,
+      (span, coords) => this.openPopupForSpan(span, coords)
+    );
+  }
+  /**
    * Compose a new annotation from the current editor selection (§11.8).
    *
    * @param {TFile | null} file
@@ -1238,6 +1451,97 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
         defaultScope: this.settings.scope,
         author: this.settings.author,
         replyTo: ""
+      },
+      async ({ record }) => {
+        await this.writeAnnotation(file, record);
+      }
+    ).open();
+  }
+  /**
+   * Compose from a text selection in Reading mode: map the rendered DOM
+   * selection back to source offsets through the normalized-stream search
+   * (§11.6 fallback), then open the composer.
+   */
+  openComposerFromReadingView() {
+    const selection = window.getSelection() ?? /** @type {any} */
+    globalThis.activeDocument?.getSelection() ?? null;
+    if (!selection || selection.isCollapsed) {
+      new import_obsidian4.Notice("Select text to annotate first.");
+      return;
+    }
+    const anchorEl = selection.anchorNode instanceof HTMLElement ? selection.anchorNode : selection.anchorNode?.parentElement;
+    let blockEl = anchorEl ?? null;
+    while (blockEl && !this.previewRegistry.has(blockEl)) {
+      blockEl = blockEl.parentElement;
+    }
+    const registered = blockEl ? this.previewRegistry.get(blockEl) : null;
+    if (!registered || !blockEl) {
+      new import_obsidian4.Notice("Select text inside the rendered note.");
+      return;
+    }
+    const { file } = registered;
+    this.decorateSelectionRange(blockEl, selection, file).catch(
+      (err) => console.error("volvelle: compose from reading failed", err)
+    );
+  }
+  /**
+   * @param {HTMLElement} blockEl
+   * @param {Selection} selection
+   * @param {TFile} file
+   */
+  async decorateSelectionRange(blockEl, selection, file) {
+    const { buildRenderedIndex: buildRenderedIndex2 } = await Promise.resolve().then(() => (init_reading(), reading_exports));
+    const { text: rendered, chars } = buildRenderedIndex2(blockEl);
+    let startChar = -1;
+    let endChar = -1;
+    for (let i = 0; i < chars.length; i++) {
+      if (chars[i].node === selection.anchorNode && chars[i].offset === selection.anchorOffset) startChar = i;
+      if (chars[i].node === selection.focusNode && chars[i].offset === selection.focusOffset) endChar = i + 1;
+    }
+    if (startChar === -1 || endChar === -1 || endChar <= startChar) {
+      new import_obsidian4.Notice("Volvelle: selection could not be mapped to the note text.");
+      return;
+    }
+    const { docHash, docText } = await this.computeSpansForFile(file);
+    const needle = rendered.slice(startChar, endChar);
+    const before = rendered.slice(Math.max(0, startChar - 24), startChar);
+    const after = rendered.slice(endChar, endChar + 24);
+    const { normalizeWithMap: normalizeWithMap2, normalize: normalize2 } = await Promise.resolve().then(() => (init_normalize(), normalize_exports));
+    const { text: normDoc, offsets } = normalizeWithMap2(docText);
+    const match = findInNormalized(
+      normDoc,
+      normalize2(needle),
+      normalize2(before),
+      normalize2(after)
+    );
+    if (match === null) {
+      new import_obsidian4.Notice("Volvelle: selection not found in the note source.");
+      return;
+    }
+    const startByte = offsets[match.start];
+    const endByte = offsets[match.end] ?? offsets[offsets.length - 1];
+    const byteMap = createByteMap(docText);
+    const fromChar = byteMap.byteToChar(startByte);
+    const anchorRaw = docText.slice(
+      byteMap.charToByte(byteMap.byteToChar(startByte)),
+      byteMap.charToByte(byteMap.byteToChar(endByte))
+    );
+    const section = deriveSection(docText, fromChar);
+    const prefix = normDoc.slice(Math.max(0, match.start - 24), match.start);
+    const suffix = normDoc.slice(match.end, match.end + 24);
+    new AnnotationComposer(
+      this.app,
+      {
+        anchorRaw,
+        workUri: workUriFor(this.settings.author, file.basename),
+        docTitle: file.basename,
+        docHash,
+        offset: `${startByte},${endByte - startByte}`,
+        prefix,
+        suffix,
+        section,
+        defaultScope: this.settings.scope,
+        author: this.settings.author
       },
       async ({ record }) => {
         await this.writeAnnotation(file, record);
@@ -1302,25 +1606,26 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
     }
   }
   /**
-   * Open the popup card for a span near its editor coordinates.
+   * Open the popup card for a span near its editor or click coordinates.
    *
    * @param {import('./decorations.js').AnnotationSpan} span
+   * @param {{ x: number, y: number }} [coords] - Click coordinates; CM coords when absent.
    */
-  openPopupForSpan(span) {
+  openPopupForSpan(span, coords) {
     const view = this.app.workspace.getActiveViewOfType(import_obsidian4.MarkdownView);
     const cm = view ? (
       /** @type {any} */
       view.editor.cm
     ) : null;
-    let coords = { x: 40, y: 120 };
-    if (cm && span.from >= 0) {
+    let resolved = coords ?? { x: 40, y: 120 };
+    if (cm && span.from >= 0 && !coords) {
       const cmCoords = (
         /** @type {{ left: number, bottom: number } | undefined} */
         cm.coordsAtPos(span.from)
       );
-      if (cmCoords) coords = { x: cmCoords.left, y: cmCoords.bottom };
+      if (cmCoords) resolved = { x: cmCoords.left, y: cmCoords.bottom };
     }
-    this.popup.show(span, coords, this.app, {
+    this.popup.show(span, resolved, this.app, {
       onDelete: (id) => {
         const mdView = this.app.workspace.getActiveViewOfType(import_obsidian4.MarkdownView);
         if (mdView?.file) this.deleteAnnotation(id, mdView.file);

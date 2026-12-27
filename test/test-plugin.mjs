@@ -23,6 +23,7 @@ class TFile {
 			.split("/")
 			.pop()
 			.replace(/\.[^.]+$/, "");
+		this.stat = { mtime: 1 };
 	}
 }
 
@@ -44,6 +45,10 @@ class Plugin {
 		this.events.push(event);
 	}
 	registerView() {}
+	registerMarkdownPostProcessor(processor) {
+		this.postProcessors = this.postProcessors ?? [];
+		this.postProcessors.push(processor);
+	}
 	addSettingTab() {}
 	async loadData() {
 		return this.mockData ?? {};

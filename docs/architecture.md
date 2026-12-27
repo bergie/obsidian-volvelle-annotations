@@ -11,6 +11,7 @@ This document explains how the plugin stores annotations and how the code layers
    * Fallback: the plugin normalizes the document with `lib/normalize.js` and searches for the normalized anchor. Candidates score against the normalized prefix and suffix context.
 4. Resolved spans map to CodeMirror character positions through the byte map (`lib/positions.js`).
 5. The plugin dispatches the spans to the editor through a `StateEffect` (`plugins/annotations/src/decorations.js`). The decoration layer draws underlines and margin rail cards.
+6. Reading mode renders through a MarkdownPostProcessor (`plugins/annotations/src/reading.js`): the post-processor locates each record's anchor in the rendered text of the block and wraps the DOM range. The annotate command maps a rendered-view selection back to source offsets the same way, so composing works in both modes.
 6. A document edit remaps stale spans through the change set. The plugin recomputes from the sidecars at the next vault refresh.
 
 ## Module map
@@ -22,6 +23,7 @@ This document explains how the plugin stores annotations and how the code layers
 | `plugins/annotations/src/composer.js` | Annotation composer modal (§11.8) |
 | `plugins/annotations/src/popup.js` | Floating pop-up cards (§11.7) |
 | `plugins/annotations/src/index-view.js` | Annotations index sidebar (§11.8) |
+| `plugins/annotations/src/reading.js` | Reading-mode post-processor: DOM span wrapping (§11.7) |
 | `lib/recfile.js` | Volvelle recfile parser and serializer |
 | `lib/hash.js` | FNV-1a 64-bit, annotation and agent ids |
 | `lib/normalize.js` | Text normalization with byte-offset map |
