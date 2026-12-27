@@ -1,24 +1,24 @@
 # Volvelle Annotations plugin for Obsidian
 
-This document explains how the plugin stores annotations and how the code layers fit together. The format spec is the [Volvelle annotations section](https://github.com/bergie/volvelle/blob/main/docs/reader.md) (`reader.md` §11) and the [recfile format](https://github.com/bergie/volvelle/blob/main/docs/file_formats.md) (§4.2).
+This document explains how the plugin stores annotations and how the code layers fit together. Read it with the [Volvelle annotations section](https://github.com/bergie/volvelle/blob/main/docs/reader.md) (`reader.md` §11) and the [recfile format](https://github.com/bergie/volvelle/blob/main/docs/file_formats.md) (§4.2).
 
 ## Data flow
 
 1. The plugin reads the sidecar layers for the active note: `sys/annotations/...` (user) and `sys/margin/...` (agent marginalia).
 2. The recfile parser (`src/lib/recfile.js`) splits the sidecar into records.
 3. The resolver (`src/lib/resolve.js`) resolves each record against the raw document bytes:
-   * Fast path: the record `doc_hash` matches the current file and the `offset` byte range slices to the anchor. O(1).
+   * Fast path: the record `doc_hash` matches the current file, and the `offset` byte range slices to the anchor. O(1).
    * Fallback: the plugin normalizes the document with `src/lib/normalize.js` and searches for the normalized anchor. Candidates score against the normalized prefix and suffix context.
 4. Resolved spans map to CodeMirror character positions through the byte map (`src/lib/positions.js`).
 5. The plugin dispatches the spans to the editor through a `StateEffect` (`src/decorations.js`). The decoration layer draws underlines and gutter glyphs.
-6. A document edit remaps stale spans through the change set. The plugin recomputes from the sidecars on the next vault refresh.
+6. A document edit remaps stale spans through the change set. The plugin recomputes from the sidecars at the next vault refresh.
 
 ## Module map
 
 | Module | Responsibility |
 | --- | --- |
 | `src/main.js` | Plugin entry: settings, commands, sidecar reads, span dispatch |
-| `src/decorations.js` | CodeMirror 6 decorations, gutter, click handling |
+| `src/decorations.js` | CodeMirror 6 decorations, gutter, click events |
 | `src/composer.js` | Annotation composer modal (§11.8) |
 | `src/popup.js` | Floating pop-up cards (§11.7) |
 | `src/index-view.js` | Annotations index sidebar (§11.8) |
@@ -28,8 +28,8 @@ This document explains how the plugin stores annotations and how the code layers
 | `src/lib/resolve.js` | Anchor resolution (§11.6) |
 | `src/lib/annotations.js` | §11.4 record schema, validation, sidecar serialization |
 | `src/lib/kinds.js` | §11.5 kind taxonomy and gutter glyph SVGs |
-| `src/lib/positions.js` | UTF-8 byte to char position mapping |
-| `src/lib/sidecar.js` | Sidecar path mirroring, work URIs, record upsert |
+| `src/lib/positions.js` | UTF-8 byte to char position map |
+| `src/lib/sidecar.js` | Sidecar paths, work URIs, record upsert |
 
 ## Sidecar format
 
@@ -65,6 +65,6 @@ Field meanings live in the [spec field table](https://github.com/bergie/volvelle
 
 ## Known limitations
 
-* The composer does not yet pre-fill `reply_to` or `target2`.
+* The composer does not yet write `reply_to` or `target2`.
 * The §11.6 reanchor maintenance job is not implemented. Stale offsets resolve through the fallback search until a record is saved again.
 * The wide-viewport margin rail is not implemented. Pop-up cards serve compact and wide layouts.
