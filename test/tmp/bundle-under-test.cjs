@@ -640,47 +640,16 @@ var HUMAN_MARK_CLASS = "volvelle-annotation volvelle-human";
 var AGENT_MARK_CLASS = "volvelle-annotation volvelle-agent";
 var markHuman = import_view.Decoration.mark({ class: HUMAN_MARK_CLASS });
 var markAgent = import_view.Decoration.mark({ class: AGENT_MARK_CLASS });
-var GlyphMarker = class _GlyphMarker extends import_view.GutterMarker {
-  /**
-   * @param {string} kind
-   */
-  constructor(kind) {
-    super();
-    this.kind = kind;
-    this.element = document.createElement("span");
-    this.element.innerHTML = gutterGlyphSvg(kind, 14);
-    this.element.className = `volvelle-gutter-item volvelle-kind-${kind}`;
-  }
-  /** @returns {Node} */
-  toDOM() {
-    return this.element.cloneNode(true);
-  }
-  /**
-   * @param {import('@codemirror/view').GutterMarker} other
-   * @returns {boolean}
-   */
-  eq(other) {
-    return other instanceof _GlyphMarker && other.kind === this.kind;
-  }
-};
-var markerCache = /* @__PURE__ */ new Map();
-function markerFor(kind) {
-  let marker = markerCache.get(kind);
-  if (!marker) {
-    marker = new GlyphMarker(kind);
-    markerCache.set(kind, marker);
-  }
-  return marker;
-}
 var RailCardWidget = class extends import_view.WidgetType {
   /**
    * @param {AnnotationSpan} span
    * @param {(span: AnnotationSpan) => void} onOpen
    */
-  constructor(span, onOpen2) {
+  constructor(span, onOpen2, wide = false) {
     super();
     this.span = span;
     this.onOpen = onOpen2;
+    this.wide = wide;
   }
   /** @returns {HTMLElement} */
   toDOM() {
@@ -688,7 +657,7 @@ var RailCardWidget = class extends import_view.WidgetType {
     el.className = "volvelle-rail-card";
     el.innerHTML = gutterGlyphSvg(this.span.kind, 12);
     const snippet = this.span.record.anchor || this.span.record.body || this.span.record.kind || "";
-    el.createSpan({ text: snippet.slice(0, 48) });
+    if (this.wide) el.createSpan({ text: snippet.slice(0, 48) });
     el.addEventListener("mousedown", (event) => {
       event.preventDefault();
       this.onOpen(this.span);
@@ -708,7 +677,6 @@ function buildDecorations(view) {
   const spans = view.state.field(annotationsField);
   if (spans.length === 0) return import_view.Decoration.none;
   const widgets = [];
-  const rail = view.dom.clientWidth >= 600;
   for (const { from, to } of view.visibleRanges) {
     const railPerLine = /* @__PURE__ */ new Map();
     for (const span of spans) {
@@ -718,16 +686,18 @@ function buildDecorations(view) {
       widgets.push(
         deco.range(Math.max(span.from, from), Math.min(span.to, to))
       );
-      if (rail) {
-        const lineTo = view.state.doc.lineAt(span.from).to;
-        if (!railPerLine.has(lineTo)) railPerLine.set(lineTo, span);
-      }
+      const lineTo = view.state.doc.lineAt(span.from).to;
+      if (!railPerLine.has(lineTo)) railPerLine.set(lineTo, span);
     }
     for (const [lineTo, span] of railPerLine) {
       if (lineTo < view.state.doc.length) {
         widgets.push(
           import_view.Decoration.widget({
-            widget: new RailCardWidget(span, onOpen),
+            widget: new RailCardWidget(
+              span,
+              onOpen,
+              view.dom.clientWidth >= 600
+            ),
             side: 1
           }).range(lineTo)
         );
@@ -765,19 +735,6 @@ function annotationsChanged(update) {
     (tr) => tr.effects.some((e) => e.is(setAnnotationsEffect))
   );
 }
-var annotationsGutter = (0, import_view.gutter)({
-  class: "volvelle-gutter",
-  lineMarker: (view, line) => {
-    const spans = view.state.field(annotationsField);
-    for (const span of spans) {
-      if (span.from < 0) continue;
-      const spanLine = view.state.doc.lineAt(span.from);
-      if (spanLine.from === line.from) return markerFor(span.kind);
-    }
-    return null;
-  },
-  initialSpacer: () => new GlyphMarker("highlight")
-});
 var onOpen = () => {
 };
 var spanEvents = import_view.EditorView.domEventHandlers({
@@ -809,7 +766,7 @@ var spanEvents = import_view.EditorView.domEventHandlers({
 });
 function buildAnnotationExtension(handlers) {
   onOpen = handlers.onOpen;
-  return [annotationsField, decorationsPlugin, annotationsGutter, spanEvents];
+  return [annotationsField, decorationsPlugin, spanEvents];
 }
 
 // plugins/annotations/src/index-view.js

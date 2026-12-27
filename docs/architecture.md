@@ -10,7 +10,7 @@ This document explains how the plugin stores annotations and how the code layers
    * Fast path: the record `doc_hash` matches the current file, and the `offset` byte range slices to the anchor. O(1).
    * Fallback: the plugin normalizes the document with `lib/normalize.js` and searches for the normalized anchor. Candidates score against the normalized prefix and suffix context.
 4. Resolved spans map to CodeMirror character positions through the byte map (`lib/positions.js`).
-5. The plugin dispatches the spans to the editor through a `StateEffect` (`plugins/annotations/src/decorations.js`). The decoration layer draws underlines and gutter glyphs.
+5. The plugin dispatches the spans to the editor through a `StateEffect` (`plugins/annotations/src/decorations.js`). The decoration layer draws underlines and margin rail cards.
 6. A document edit remaps stale spans through the change set. The plugin recomputes from the sidecars at the next vault refresh.
 
 ## Module map
@@ -18,7 +18,7 @@ This document explains how the plugin stores annotations and how the code layers
 | Module | Responsibility |
 | --- | --- |
 | `plugins/annotations/src/main.js` | Plugin entry: settings, commands, sidecar reads, span dispatch |
-| `plugins/annotations/src/decorations.js` | CodeMirror 6 decorations, gutter, click events |
+| `plugins/annotations/src/decorations.js` | CodeMirror 6 decorations, margin rail, click events |
 | `plugins/annotations/src/composer.js` | Annotation composer modal (§11.8) |
 | `plugins/annotations/src/popup.js` | Floating pop-up cards (§11.7) |
 | `plugins/annotations/src/index-view.js` | Annotations index sidebar (§11.8) |

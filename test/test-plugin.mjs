@@ -304,8 +304,10 @@ await test("opening a note resolves spans and dispatches without throwing", asyn
 });
 
 await test("unanchored spans never reach a gutter lineAt crash", async () => {
-	// Regression: the gutter lineMarker used to call doc.lineAt(-1) for
-	// unanchored records, which crashed editor creation and blocked note open.
+	// Regression: line decoration and rail building used to call
+	// doc.lineAt(-1) for unanchored records, which crashed editor creation
+	// and blocked note open. The plugin no longer has a left gutter, but the
+	// span positions must stay valid for the rail and pop-ups.
 	const plugin = new VolvelleAnnotations(mockApp);
 	await plugin.onload();
 	const { spans } = await plugin.computeSpansForFile(noteFile);

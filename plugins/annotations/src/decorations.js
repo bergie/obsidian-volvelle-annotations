@@ -2,7 +2,8 @@
  * CodeMirror 6 decoration layer (reader.md §11.7, proposal §3.2):
  * - solid underlines for human annotations
  * - dotted underlines + mono face for agent marginalia
- * - gutter glyph column with the §11.5 taxonomy icons
+ * - right-side margin rail cards with the §11.5 taxonomy icons
+ *   (no left gutter column: it would squeeze the note text)
  * Annotations arrive as char-indexed spans via a StateEffect; the plugin
  * (main.js) recomputes them from the recfile sidecars on document load and
  * vault changes, and remaps stale spans through document changes.
@@ -12,8 +13,6 @@ import { StateEffect, StateField } from "@codemirror/state";
 import {
 	Decoration,
 	EditorView,
-	GutterMarker,
-	gutter,
 	ViewPlugin,
 	WidgetType,
 } from "@codemirror/view";
@@ -67,58 +66,22 @@ const AGENT_MARK_CLASS = "volvelle-annotation volvelle-agent";
 const markHuman = Decoration.mark({ class: HUMAN_MARK_CLASS });
 const markAgent = Decoration.mark({ class: AGENT_MARK_CLASS });
 
-class GlyphMarker extends GutterMarker {
-	/**
-	 * @param {string} kind
-	 */
-	constructor(kind) {
-		super();
-		/** @type {string} */
-		this.kind = kind;
-		/** @type {HTMLElement} */
-		this.element = document.createElement("span");
-		this.element.innerHTML = gutterGlyphSvg(kind, 14);
-		this.element.className = `volvelle-gutter-item volvelle-kind-${kind}`;
-	}
-	/** @returns {Node} */
-	toDOM() {
-		return this.element.cloneNode(true);
-	}
-	/**
-	 * @param {import('@codemirror/view').GutterMarker} other
-	 * @returns {boolean}
-	 */
-	eq(other) {
-		return other instanceof GlyphMarker && other.kind === this.kind;
-	}
-}
-
-/** @type {Map<string, GlyphMarker>} */
-const markerCache = new Map();
-/** @param {string} kind */
-function markerFor(kind) {
-	let marker = markerCache.get(kind);
-	if (!marker) {
-		marker = new GlyphMarker(kind);
-		markerCache.set(kind, marker);
-	}
-	return marker;
-}
-
 /**
- * Margin rail card widget (§11.7 wide viewport): a compact card rendered at
- * the end of the line that carries the annotation. Clicking it opens the
- * pop-up card. Only rendered when the viewport is wide enough.
+ * Margin rail card widget (§11.7): a compact card rendered at the end of
+ * the line that carries the annotation. Clicking it opens the pop-up card.
+ * On viewports under 600 px it renders as a glyph-only chip so it does not
+ * crowd the text.
  */
 class RailCardWidget extends WidgetType {
 	/**
 	 * @param {AnnotationSpan} span
 	 * @param {(span: AnnotationSpan) => void} onOpen
 	 */
-	constructor(span, onOpen) {
+	constructor(span, onOpen, wide = false) {
 		super();
 		this.span = span;
 		this.onOpen = onOpen;
+		this.wide = wide;
 	}
 
 	/** @returns {HTMLElement} */
@@ -131,7 +94,8 @@ class RailCardWidget extends WidgetType {
 			this.span.record.body ||
 			this.span.record.kind ||
 			"";
-		el.createSpan({ text: snippet.slice(0, 48) });
+		// Narrow viewport: glyph-only chip, no snippet text.
+		if (this.wide) el.createSpan({ text: snippet.slice(0, 48) });
 		el.addEventListener("mousedown", (/** @type {MouseEvent} */ event) => {
 			event.preventDefault();
 			this.onOpen(this.span);
@@ -161,9 +125,8 @@ function buildDecorations(view) {
 	if (spans.length === 0) return Decoration.none;
 	/** @type {import('@codemirror/state').Range<import('@codemirror/view').Decoration>[]} */
 	const widgets = [];
-	// Wide viewport (≥ 600px): render a live margin rail with cards aligned
-	// to their anchor's line (§11.7).
-	const rail = view.dom.clientWidth >= 600;
+	// Margin rail (§11.7): cards aligned to their anchor's line. The margin
+	// mode cycle (On/Off/Flyleaf) filters the spans upstream.
 	for (const { from, to } of view.visibleRanges) {
 		/** @type {Map<number, AnnotationSpan>} */
 		const railPerLine = new Map();
@@ -174,16 +137,18 @@ function buildDecorations(view) {
 			widgets.push(
 				deco.range(Math.max(span.from, from), Math.min(span.to, to)),
 			);
-			if (rail) {
-				const lineTo = view.state.doc.lineAt(span.from).to;
-				if (!railPerLine.has(lineTo)) railPerLine.set(lineTo, span);
-			}
+			const lineTo = view.state.doc.lineAt(span.from).to;
+			if (!railPerLine.has(lineTo)) railPerLine.set(lineTo, span);
 		}
 		for (const [lineTo, span] of railPerLine) {
 			if (lineTo < view.state.doc.length) {
 				widgets.push(
 					Decoration.widget({
-						widget: new RailCardWidget(span, onOpen),
+						widget: new RailCardWidget(
+							span,
+							onOpen,
+							view.dom.clientWidth >= 600,
+						),
 						side: 1,
 					}).range(lineTo),
 				);
@@ -228,21 +193,6 @@ function annotationsChanged(update) {
 	);
 }
 
-const annotationsGutter = gutter({
-	class: "volvelle-gutter",
-	lineMarker: (view, line) => {
-		const spans = view.state.field(annotationsField);
-		for (const span of spans) {
-			// Unanchored records (from < 0) have no line to mark.
-			if (span.from < 0) continue;
-			const spanLine = view.state.doc.lineAt(span.from);
-			if (spanLine.from === line.from) return markerFor(span.kind);
-		}
-		return null;
-	},
-	initialSpacer: () => new GlyphMarker("highlight"),
-});
-
 /**
  * @type {(span: AnnotationSpan) => void}
  */
@@ -286,5 +236,5 @@ const spanEvents = EditorView.domEventHandlers({
  */
 export function buildAnnotationExtension(handlers) {
 	onOpen = handlers.onOpen;
-	return [annotationsField, decorationsPlugin, annotationsGutter, spanEvents];
+	return [annotationsField, decorationsPlugin, spanEvents];
 }

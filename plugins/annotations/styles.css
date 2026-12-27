@@ -15,24 +15,6 @@
 	font-size: 0.95em;
 }
 
-/* Gutter glyph column */
-.cm-editor .cm-gutters .volvelle-gutter {
-	border-right: none;
-	background: transparent;
-}
-
-.cm-gutterElement .volvelle-gutter-item {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 16px;
-	opacity: 0.75;
-}
-
-.volvelle-gutter-item svg {
-	color: var(--text-muted);
-}
-
 /* Pop-up cards */
 .volvelle-popup {
 	position: fixed;
