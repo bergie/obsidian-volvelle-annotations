@@ -406,6 +406,21 @@ await test("rail holds one primary card per annotated line", async () => {
 		// Each card sits at a line end, before the newline.
 		assert.equal(NOTE.slice(lineTo, lineTo + 1), "\n");
 	}
+	// Regression: a note without a trailing newline must still get a card
+	// on its last line (lineTo === doc.length).
+	const noEol = "Quote for the Yanmar parts was 4780 NZD.";
+	const docNoEol = EditorState.create({ doc: noEol }).doc;
+	const span = {
+		id: "h-x",
+		from: 14,
+		to: 26,
+		kind: "comment",
+		agent: false,
+		record: {},
+	};
+	const railNoEol = deco.primaryRailSpans([span], docNoEol);
+	assert.equal(railNoEol.size, 1);
+	assert.equal(railNoEol.keys().next().value, noEol.length);
 });
 
 await test("frontispiece is a layout-affecting block decoration", async () => {

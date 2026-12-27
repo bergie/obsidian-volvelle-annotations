@@ -289,16 +289,16 @@ function buildDecorations(view) {
 		}
 	}
 	// §11.7 margin rail (§11.8 mode cycle filters the spans upstream): one
-	// card per annotated line at the line end, outside the text column.
+	// card per annotated line at the line end, outside the text column. A
+	// widget at doc.length (last line without a trailing newline) is valid
+	// and renders after the last character.
 	for (const [lineTo, span] of primaryRailSpans(spans, view.state.doc)) {
-		if (lineTo < view.state.doc.length) {
-			widgets.push(
-				Decoration.widget({
-					widget: new RailCardWidget(span, onOpen, view.dom.clientWidth >= 600),
-					side: 1,
-				}).range(lineTo),
-			);
-		}
+		widgets.push(
+			Decoration.widget({
+				widget: new RailCardWidget(span, onOpen, view.dom.clientWidth >= 600),
+				side: 1,
+			}).range(lineTo),
+		);
 	}
 	return Decoration.set(widgets, true);
 }
