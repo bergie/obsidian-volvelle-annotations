@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -46,6 +48,14 @@ jobs:
 
       - name: Build plugin bundle
         run: make plugins/annotations/main.js
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-path: |
+            plugins/annotations/main.js
+            manifest.json
+            plugins/annotations/styles.css
 
       - name: Update versions.json
         run: |

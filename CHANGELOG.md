@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Community directory review: glyph SVGs are built with DOMParser and `document.importNode` instead of `innerHTML` assignments, the CodeMirror view is narrowed through a typed helper instead of `any` casts, timers use `window.setTimeout`/`window.clearTimeout` and the reading-view selection uses `activeDocument` for popout compatibility, and the declared `minAppVersion` is now 1.7.2 to match the `revealLeaf` API the plugin uses.
+
+### Changed
+
+- CSS: `text-decoration` longhands replaced with the shorthand and the `:has` positioning selector replaced with a plain editor-line rule, per the directory linter's compatibility warnings.
+- The flyleaf inbound scan enumerates only the annotations sidecar tree through the adapter instead of `vault.getMarkdownFiles()`.
+- Release workflow: build provenance attestations are attached to the release assets.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed

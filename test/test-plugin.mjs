@@ -217,6 +217,18 @@ const mockApp = {
 		on: () => ({ unregister: () => {} }),
 		getMarkdownFiles: () => [noteFile],
 		adapter: {
+			async list(path) {
+				if (path === "sys/annotations") {
+					return {
+						files: ["sys/annotations/notes/test-note.rec"],
+						folders: ["sys/annotations/notes"],
+					};
+				}
+				if (path === "sys/annotations/notes") {
+					return { files: [], folders: [] };
+				}
+				throw new Error(`missing folder: ${path}`);
+			},
 			async read(path) {
 				// Only the user layer (sys/annotations) has a sidecar; the
 				// margin layer stays empty so records never double-count.

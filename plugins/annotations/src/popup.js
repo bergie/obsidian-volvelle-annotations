@@ -5,7 +5,7 @@
  */
 
 import { MarkdownRenderer } from "obsidian";
-import { gutterGlyphSvg, kindDef } from "../../../lib/kinds.js";
+import { gutterGlyphElement, kindDef } from "../../../lib/kinds.js";
 
 export class AnnotationPopup {
 	constructor() {
@@ -31,7 +31,7 @@ export class AnnotationPopup {
 		const def = kindDef(span.record.kind ?? "comment");
 
 		const header = el.createDiv({ cls: "volvelle-popup-header" });
-		header.innerHTML = gutterGlyphSvg(span.record.kind ?? "comment", 14);
+		header.appendChild(gutterGlyphElement(span.record.kind ?? "comment", 14));
 		header.createSpan({ cls: "volvelle-popup-kind", text: def.label });
 		const author = span.record.author ?? "unknown";
 		const when = span.record.created ? span.record.created.slice(0, 10) : "";
