@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [ > version > node scripts/sync-manifest-version.mjs && git add plugins/annotations/manifest.json  manifest.json synced to 0.2.0 0.2.0] - 2026-12-27
+## [0.2.0] - 2026-12-27
 
 ### Changed
 
