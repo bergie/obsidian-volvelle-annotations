@@ -10,7 +10,7 @@
     "lint": "make lint",
     "check": "make check",
     "build": "make main.js",
-    "version": "node scripts/sync-manifest-version.mjs && git add plugins/annotations/manifest.json"
+    "version": "node scripts/sync-manifest-version.mjs && git add manifest.json"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
