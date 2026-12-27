@@ -83,7 +83,7 @@ export default class VolvelleAnnotations extends Plugin {
 
 	async onload() {
 		const saved = /** @type {Partial<VolvelleSettings>} */ (
-			await this.loadData()
+			/** @type {unknown} */ (await this.loadData())
 		);
 		this.settings = Object.assign(this.settings, saved);
 		this.refresh = debounceRef(() => this.refreshActiveView(), 300);
@@ -980,5 +980,65 @@ class VolvelleSettingTab extends PluginSettingTab {
 						await this.plugin.saveData(this.plugin.settings);
 					}),
 			);
+	}
+
+	/**
+	 * Declarative settings (Obsidian 1.13+): makes the settings appear in
+	 * Obsidian's settings search. The imperative display() above still
+	 * renders the tab on older Obsidian versions.
+	 *
+	 * @returns {import('obsidian').SettingDefinitionItem[]}
+	 */
+	getSettingDefinitions() {
+		/** @type {import('obsidian').SettingDefinitionItem[]} */
+		return [
+			{
+				name: "Author handle",
+				desc: "Stored on new annotations; drives the work URI.",
+				control: { type: "text", key: "author", defaultValue: "bergie" },
+			},
+			{
+				name: "Annotations directory",
+				desc: "User layer sidecars (§11.1).",
+				control: {
+					type: "text",
+					key: "annotationsDir",
+					defaultValue: "sys/annotations",
+				},
+			},
+			{
+				name: "Margin directory",
+				desc: "Agent marginalia layer (§11.1).",
+				control: { type: "text", key: "marginDir", defaultValue: "sys/margin" },
+			},
+			{
+				name: "Default scope tag",
+				desc: "Written as `scope:` on new records.",
+				control: { type: "text", key: "scope", defaultValue: "" },
+			},
+		];
+	}
+
+	/**
+	 * @param {string} key
+	 * @returns {unknown}
+	 */
+	getControlValue(key) {
+		const settings = /** @type {Record<string, unknown>} */ (
+			this.plugin.settings
+		);
+		return settings[key];
+	}
+
+	/**
+	 * @param {string} key
+	 * @param {unknown} value
+	 */
+	setControlValue(key, value) {
+		const settings = /** @type {Record<string, unknown>} */ (
+			this.plugin.settings
+		);
+		settings[key] = value;
+		this.plugin.saveData(this.plugin.settings);
 	}
 }
