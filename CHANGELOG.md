@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Repository cleanup for the rename to `obsidian-volvelle-annotations`: removed the RRCP plugin placeholder (now its own repository, `obsidian-rrcp`), the stale root `styles.css` duplicate, and the RRCP proposal document.
+- Repository cleanup for the rename to `obsidian-volvelle-annotations`: removed the RRCP plugin placeholder (now its own repository, `obsidian-rrcp`), the stale root `styles.css` duplicate, and the RRCP proposal document, and updated the README for the single-plugin repository.
 
 ### Added
 
