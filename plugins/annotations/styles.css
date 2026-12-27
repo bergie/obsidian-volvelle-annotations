@@ -43,7 +43,8 @@
 	border-radius: 8px;
 	background: var(--background-primary);
 	box-shadow: var(--shadow-s);
-	font-size: var(--font-ui-small);
+	font-size: var(--font-text-size);
+	line-height: 1.4;
 }
 
 .volvelle-popup-header {
@@ -51,6 +52,7 @@
 	align-items: center;
 	gap: 6px;
 	margin-bottom: 4px;
+	font-size: var(--font-ui-small);
 }
 
 .volvelle-popup-kind {

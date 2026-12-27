@@ -1403,10 +1403,7 @@ var VolvelleAnnotations = class extends import_obsidian4.Plugin {
 		const view = this.app.workspace.getActiveViewOfType(
 			import_obsidian4.MarkdownView,
 		);
-		const cm = view
-			? /** @type {any} */
-				view.editor.cm
-			: null;
+		const cm = view ? /** @type {any} */ view.editor.cm : null;
 		let coords = { x: 40, y: 120 };
 		if (cm && span.from >= 0) {
 			const cmCoords =
