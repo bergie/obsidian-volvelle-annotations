@@ -4,7 +4,7 @@
 #          test (node smoketests), lint (biome), clean
 
 NODE ?= node
-BIOME ?= biome
+BIOME ?= $(BIN)/biome
 BIN := node_modules/.bin
 
 LIB := $(wildcard lib/*.js)

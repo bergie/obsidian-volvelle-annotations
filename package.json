@@ -17,7 +17,8 @@
     "typescript": "^5.9.0",
     "@types/node": "^24.0.0",
     "@codemirror/state": "^6.4.1",
-    "@codemirror/view": "^6.29.0"
+    "@codemirror/view": "^6.29.0",
+    "@biomejs/biome": "^2.3.0"
   },
   "allowScripts": {
     "esbuild@0.25.12": true

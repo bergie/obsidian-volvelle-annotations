@@ -70,6 +70,14 @@ Click a highlighted span to open a pop-up card with the body, author, and date. 
 | Margin directory | `sys/margin` | Root directory of agent marginalia. |
 | Default scope tag | empty | Written as `scope:` on new records. |
 
+## Installation
+
+Pick one of these routes:
+
+1. **Manual install**: copy `plugins/annotations/manifest.json`, `plugins/annotations/main.js`, and `plugins/annotations/styles.css` into `.obsidian/plugins/obsidian-volvelle/` in your vault. Then enable the plugin in the community plugins settings.
+2. **BRAT** (recommended while the plugin is in development): install [BRAT](https://github.com/TfTHacker/obsidian42-brat), then add this repository as a beta plugin with the command `BRAT: Add beta plugin`. BRAT tracks the GitHub releases of this repository.
+3. **Community plugin store**: not submitted yet. The release workflow attaches `main.js`, `manifest.json`, and `styles.css` to GitHub releases, which is the store submission format.
+
 ## Development
 
 The source is plain ES2022 JavaScript with inline JSDoc type annotations. There is no TypeScript transpile step. The plugin bundles with esbuild. The shared pure modules live in `lib/` at the repository root. Plugin code lives in `plugins/annotations/`.
@@ -79,8 +87,6 @@ The source is plain ES2022 JavaScript with inline JSDoc type annotations. There 
 * `make check`: run the JSDoc type checks with `tsc --checkJs`
 * `make lint`: run [Biome](https://biomejs.dev) checks
 * `make clean`: remove build output
-
-To install the plugin in Obsidian, copy `plugins/annotations/manifest.json`, `plugins/annotations/main.js`, and `plugins/annotations/styles.css` into `.obsidian/plugins/obsidian-volvelle/` in your vault. Then enable the plugin in the community plugins settings.
 
 ## License
 

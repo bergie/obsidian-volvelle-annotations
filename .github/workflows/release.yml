@@ -1,0 +1,66 @@
+# Release: attach the plugin bundle to a GitHub release when the user pushes a
+# tag (v*). This is the only step that publishes; agents never tag or release.
+# Also records the released version in versions.json for update checks.
+name: Release Obsidian plugin
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Verify manifest version matches the tag
+        run: |
+          version=$(node -p "require('./plugins/annotations/manifest.json').version")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "manifest version $version does not match tag $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+
+      - name: Lint, typecheck, test
+        run: |
+          make lint
+          make check
+          make test
+
+      - name: Build plugin bundle
+        run: make plugins/annotations/main.js
+
+      - name: Update versions.json
+        run: |
+          version=$(node -p "require('./plugins/annotations/manifest.json').version")
+          minapp=$(node -p "require('./plugins/annotations/manifest.json').minAppVersion")
+          node -e "
+            const fs = require('fs');
+            const path = 'plugins/annotations/versions.json';
+            const versions = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : {};
+            versions['$version'] = '$minapp';
+            fs.writeFileSync(path, JSON.stringify(versions, null, 2) + '\n');
+          "
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add plugins/annotations/versions.json
+          git commit -m "Record version $version in versions.json"
+          git push origin HEAD:main
+
+      - name: Create GitHub release
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: 'plugins/annotations/main.js,plugins/annotations/manifest.json,plugins/annotations/styles.css'
+          token: ${{ secrets.GITHUB_TOKEN }}
+          allowUpdates: true
