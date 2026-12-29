@@ -82,6 +82,21 @@ test("workUriFor derives the §11.2 portable identity", () => {
 	);
 });
 
+test("workUriFor: a URL identity becomes the §4-canonical work URI", () => {
+	assert.equal(
+		workUriFor("bergie", "https://Example.COM/Path/"),
+		"https://example.com/Path",
+	);
+	assert.equal(
+		workUriFor("bergie", "gemini://Example.COM/docs/guide.gmi"),
+		"gemini://example.com/docs/guide.gmi",
+	);
+});
+
+test("workUriFor: a malformed URL identity falls back to the work slug", () => {
+	assert.equal(workUriFor("bergie", "https://"), "work:bergie/https");
+});
+
 test("upsertRecord creates the header on an empty sidecar", () => {
 	const out = upsertRecord(
 		null,
