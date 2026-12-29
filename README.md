@@ -51,10 +51,23 @@ Identifiers are deterministic: `id = "h-" + FNV-1a-64(work-uri + "\0" + normaliz
 Select text in a note, then run one of these commands:
 
 * **Annotate selection**: open the composer. Pick a kind and write a body. An empty body saves a pure highlight. Works in Live Preview and in Reading mode.
+* **Add flyleaf note**: open the composer for a document-level note with no anchor. Also in the editor context menu on desktop.
 * **Toggle margin mode**: show or hide all annotations.
 * **Show annotations index**: open the sidebar list for the active note. Click a row to jump to the passage.
 
 Annotations render in Live Preview and in Reading mode. Click a highlighted span to open a pop-up card with the body, author, and date. Edit or delete the record from the card.
+
+## Mobile (Android)
+
+The long-press selection menu on Android comes from the operating system, so the plugin cannot add entries to it. Select text, dismiss the system menu, and run the command. The selection stays in the editor until you tap elsewhere.
+
+For one-tap access, put the command in the mobile editor toolbar:
+
+1. Open Settings, then Toolbar.
+2. Select the mobile toolbar and add the **Annotate selection** command.
+3. In a note, select text. The system menu appears.
+4. Dismiss the system menu. The selection stays.
+5. Tap **Annotate selection** in the toolbar above the keyboard.
 
 ## Settings
 

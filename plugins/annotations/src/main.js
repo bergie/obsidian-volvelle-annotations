@@ -155,6 +155,18 @@ export default class VolvelleAnnotations extends Plugin {
 		);
 
 		this.addCommand({
+			id: "add-flyleaf-note",
+			name: "Add flyleaf note",
+			/** @param {boolean} checking */
+			checkCallback: (checking) => {
+				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (!mdView?.file) return false;
+				if (!checking) this.openFlyleafComposer(mdView.file);
+				return true;
+			},
+		});
+
+		this.addCommand({
 			id: "toggle-margin-mode",
 			name: "Cycle margin mode",
 			callback: async () => {
