@@ -106,6 +106,7 @@ export default class VolvelleAnnotations extends Plugin {
 		this.addCommand({
 			id: "annotate-selection",
 			name: "Annotate selection",
+			icon: "pen-tool",
 			/** @param {boolean} checking */
 			checkCallback: (checking) => {
 				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -157,6 +158,7 @@ export default class VolvelleAnnotations extends Plugin {
 		this.addCommand({
 			id: "add-flyleaf-note",
 			name: "Add flyleaf note",
+			icon: "file-plus-2",
 			/** @param {boolean} checking */
 			checkCallback: (checking) => {
 				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -169,6 +171,7 @@ export default class VolvelleAnnotations extends Plugin {
 		this.addCommand({
 			id: "toggle-margin-mode",
 			name: "Cycle margin mode",
+			icon: "panel-right",
 			callback: async () => {
 				// §11.8 `m` cycle: On, then Off, then Flyleaf.
 				const modes = ["on", "off", "flyleaf"];
@@ -191,6 +194,7 @@ export default class VolvelleAnnotations extends Plugin {
 		this.addCommand({
 			id: "show-annotations-index",
 			name: "Show annotations index",
+			icon: "list",
 			callback: () => this.openIndex(),
 		});
 
