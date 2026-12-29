@@ -32,6 +32,7 @@ This document explains how the plugin stores annotations and how the code layers
 | `lib/kinds.js` | §11.5 kind taxonomy and gutter glyph SVGs |
 | `lib/positions.js` | UTF-8 byte to char position map |
 | `lib/sidecar.js` | Sidecar paths, work URIs, record upsert |
+| `lib/url.js` | Canonical URL normalization and url_hash (§4), gateway-compatible |
 
 ## Sidecar format
 

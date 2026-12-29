@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `lib/url.js`: canonical URL normalization and `url_hash` per reader.md §4 (lowercase scheme and host, fragment and tracking-parameter stripping, trailing-slash removal), bit-compatible with the volvelle-gateway `NormalizeUrl` component. The test vectors come from the gateway's `spec/NormalizeUrl.rec` datasheet.
+
+### Changed
+
+- `workUriFor` turns a `scheme://` URL document identity into the §4-canonical URL work URI instead of a derived `work:` slug, so clipped articles produce the same ids and bind the same sidecars across devices.
+
 ## [0.4.1] - 2026-12-29
 
 ### Added
