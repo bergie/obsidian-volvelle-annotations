@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Mobile (Android): Add flyleaf note is now a command, so document-level notes are reachable on mobile where the OS owns the selection context menu. The README documents the mobile toolbar flow for one-tap annotating.
+
+### Changed
+
+- All plugin commands declare Lucide icons, so the mobile toolbar buttons and command palette entries no longer show the fallback question-mark glyph.
+- Declarative settings: the plugin settings tab implements `getSettingDefinitions()`, so the settings appear in Obsidian's settings search on 1.13 or later. The imperative rendering stays for older versions.
+
 ## [0.4.0] - 2026-12-27
 
 ### Fixed
@@ -36,7 +45,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - §11.7 glyph markers: the primary kind glyph renders at the end of each annotated line through the margin rail cards. No reserved editor gutter column: any column, left or right, indents the note text.
 - Editor context menu: right-click offers Annotate selection when text is selected, and Add flyleaf note when it is not. This also makes document-level flyleaf composition reachable from the UI for the first time.
-- Mobile (Android): Add flyleaf note is now a command, so document-level notes are reachable on mobile where the OS owns the selection context menu. The README documents the mobile toolbar flow for one-tap annotating.
 - §11.8 flyleaf frontispiece: flyleaf margin mode now renders a block widget above the note (editor) and above the first rendered section (reading mode), listing whole-document unanchored notes, section-by-section annotation counts, and inbound `target2` cross-references (previously flyleaf mode rendered nothing anywhere).
 - Reading mode support: a MarkdownPostProcessor wraps resolved annotation spans in the rendered preview DOM (solid/dotted per authorship), pop-ups open from clicks, and the annotate command composes from a rendered-view selection by mapping it back to source offsets through the normalized-stream search. Composing works in both Live Preview and Reading mode.
 - Annotation composer: threaded replies via `reply_to` (popup Reply action), optional `target2` cross-reference field, and document-level flyleaf notes with created-timestamp ids.
