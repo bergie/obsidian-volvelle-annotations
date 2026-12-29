@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-30
+
 ### Added
 
 - `lib/url.js`: canonical URL normalization and `url_hash` per reader.md §4 (lowercase scheme and host, fragment and tracking-parameter stripping, trailing-slash removal), bit-compatible with the volvelle-gateway `NormalizeUrl` component. The test vectors come from the gateway's `spec/NormalizeUrl.rec` datasheet.
