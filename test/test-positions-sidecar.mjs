@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createByteMap } from "../lib/positions.js";
 import { parseRecfile } from "../lib/recfile.js";
 import {
+	isVouchRecord,
 	removeRecord,
 	sidecarPathFor,
 	upsertRecord,
@@ -95,6 +96,109 @@ test("workUriFor: a URL identity becomes the §4-canonical work URI", () => {
 
 test("workUriFor: a malformed URL identity falls back to the work slug", () => {
 	assert.equal(workUriFor("bergie", "https://"), "work:bergie/https");
+});
+
+// --------------------------------- vouch section preservation (P35, §11.10)
+
+const VOUCHED_SIDECAR = `%rec: Annotation
+
+work: urn:ietf:rfc:4838
+doc_title: Delay-Tolerant Networking Architecture
+
+id: h-4c81e02a91f03b12
+created: 2026-12-09T22:41:00+13:00
+kind: contra
+anchor: custody transfer
+
+%rec: Vouch
+
+id: v-0a1b2c3d4e5f6071
+target: h-4c81e02a91f03b12
+voucher: 0a1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff0
+sig: ed25519:00aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00ee11ff22aa33bb44cc55dd66ee77ff00aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00ee11ff22aa33bb44cc55
+`;
+
+test("isVouchRecord detects v- prefixed ids", () => {
+	assert.equal(isVouchRecord({ id: "v-0a1b2c3d" }), true);
+	assert.equal(isVouchRecord({ id: "h-4c81e02a" }), false);
+	assert.equal(isVouchRecord({ target: "v-0a1b" }), false);
+});
+
+test("upsertRecord re-appends the vouch section verbatim", () => {
+	const next = upsertRecord(
+		VOUCHED_SIDECAR,
+		{ id: "h-new", created: "t", kind: "highlight" },
+		{ work: "urn:ietf:rfc:4838" },
+	);
+	assert.ok(next.includes("%rec: Vouch"));
+	const idx = next.indexOf("%rec: Vouch");
+	const originalIdx = VOUCHED_SIDECAR.indexOf("%rec: Vouch");
+	assert.equal(next.slice(idx), VOUCHED_SIDECAR.slice(originalIdx));
+	// The upserted record landed in the annotation section, not the vouch one.
+	const { records } = parseRecfile(next.slice(0, idx));
+	assert.ok(records.some((rec) => rec.id === "h-new"));
+});
+
+test("upsertRecord re-vouches nothing: v- records never match by id", () => {
+	const next = upsertRecord(
+		VOUCHED_SIDECAR,
+		{ id: "v-0a1b2c3d4e5f6071", created: "t", kind: "highlight" },
+		{ work: "urn:ietf:rfc:4838" },
+	);
+	const idx = next.indexOf("%rec: Vouch");
+	assert.equal(
+		next.slice(idx),
+		VOUCHED_SIDECAR.slice(VOUCHED_SIDECAR.indexOf("%rec: Vouch")),
+	);
+	// The v- record was appended as an annotation record, the vouch untouched.
+	assert.equal(next.split("v-0a1b2c3d4e5f6071").length, 3);
+});
+
+test("removeRecord preserves the vouch section and never removes vouches", () => {
+	const next = removeRecord(VOUCHED_SIDECAR, "h-4c81e02a91f03b12");
+	assert.ok(next);
+	assert.equal(
+		next.slice(next.indexOf("%rec: Vouch")),
+		VOUCHED_SIDECAR.slice(VOUCHED_SIDECAR.indexOf("%rec: Vouch")),
+	);
+	assert.equal(removeRecord(VOUCHED_SIDECAR, "v-0a1b2c3d4e5f6071"), null);
+});
+
+test("a stray v- record inside the annotation set stays and never becomes header", () => {
+	const stray = `%rec: Annotation
+
+id: v-stray
+target: h-x
+
+id: h-4c81e02a91f03b12
+created: t
+kind: highlight
+`;
+	const next = upsertRecord(
+		stray,
+		{ id: "h-new", created: "t", kind: "highlight" },
+		{ work: "urn:ietf:rfc:4838" },
+	);
+	const { records } = parseRecfile(next);
+	assert.equal(records[0].work, "urn:ietf:rfc:4838");
+	assert.ok(records.some((rec) => rec.id === "v-stray"));
+	assert.ok(records.some((rec) => rec.id === "h-new"));
+});
+
+test("a vouch-first sidecar is foreign wholesale: upsert prepends a fresh section", () => {
+	const foreign = `%rec: Vouch
+
+id: v-0a1b2c3d4e5f6071
+target: h-x
+sig: ed25519:00
+`;
+	const next = upsertRecord(
+		foreign,
+		{ id: "h-new", created: "t", kind: "highlight" },
+		{ work: "urn:ietf:rfc:4838" },
+	);
+	assert.ok(next.startsWith("%rec: Annotation"));
+	assert.ok(next.endsWith(foreign));
 });
 
 test("upsertRecord creates the header on an empty sidecar", () => {
