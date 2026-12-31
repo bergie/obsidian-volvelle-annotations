@@ -2,7 +2,11 @@
 // Stamp-based TAP-ish output: prints `ok N` / `not ok N` and exits non-zero on failure.
 
 import assert from "node:assert/strict";
-import { parseRecfile, serializeRecfile } from "../lib/recfile.js";
+import {
+	parseRecfile,
+	parseRecfileSets,
+	serializeRecfile,
+} from "../lib/recfile.js";
 
 let n = 0;
 /** @param {string} name @param {() => void} fn */
@@ -91,4 +95,48 @@ test("blank lines inside values are forbidden (single-line fields)", () => {
 	const text = "A: one\n\nA: two\n";
 	const { records } = parseRecfile(text);
 	assert.equal(records.length, 2);
+});
+
+// ------------------------------------------- two-descriptor sidecar (P35)
+
+const VOUCHED = `${SAMPLE}
+%rec: Vouch
+
+id: v-0a1b2c3d4e5f6071
+target: h-4c81e02a91f03b12
+target_hash: 1220a4f1c9082b77e104a4f1c9082b77e104a4f1c9082b77e104a4f1c9082b77e104
+voucher: 0a1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff0
+vouched_at: 2026-12-31T10:00:00+13:00
+sig: ed25519:00aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00ee11ff22aa33bb44cc55dd66ee77ff00aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00ee11ff22aa33bb44cc55
+`;
+
+test("parseRecfileSets returns every record set", () => {
+	const sets = parseRecfileSets(VOUCHED);
+	assert.equal(sets.length, 2);
+	assert.equal(sets[0].descriptor, "Annotation");
+	assert.equal(sets[0].records.length, 2);
+	assert.equal(sets[1].descriptor, "Vouch");
+	assert.equal(sets[1].records.length, 1);
+	assert.equal(sets[1].records[0].id, "v-0a1b2c3d4e5f6071");
+	assert.equal(sets[1].records[0].sig.split(":")[0], "ed25519");
+});
+
+test("parseRecfile skips trailing foreign record sets", () => {
+	const { descriptor, records } = parseRecfile(VOUCHED);
+	assert.equal(descriptor, "Annotation");
+	assert.equal(records.length, 2);
+	assert.ok(records.every((rec) => !rec.id?.startsWith("v-")));
+});
+
+test("records before the first descriptor form a null-descriptor set", () => {
+	const sets = parseRecfileSets("A: one\n\nB: two\n");
+	assert.equal(sets.length, 1);
+	assert.equal(sets[0].descriptor, null);
+	assert.deepEqual(sets[0].records, [{ A: "one" }, { B: "two" }]);
+});
+
+test("a comment never starts a record set", () => {
+	const sets = parseRecfileSets("# %rec: NotASet\n\nA: one\n");
+	assert.equal(sets.length, 1);
+	assert.equal(sets[0].descriptor, null);
 });
