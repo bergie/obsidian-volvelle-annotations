@@ -14,6 +14,7 @@ import {
 	resolveAnnotation,
 } from "../../../lib/resolve.js";
 import {
+	isVouchRecord,
 	parseTarget2,
 	removeRecord,
 	sidecarPathFor,
@@ -258,7 +259,7 @@ export default class VolvelleAnnotations extends Plugin {
 			}
 			const { records } = parseRecfile(text);
 			for (const rec of records.slice(1)) {
-				if (!rec.id) continue;
+				if (!rec.id || isVouchRecord(rec)) continue; // §11.10 skip rule
 				const resolved = resolveAnnotation(
 					/** @type {import('../../../lib/resolve.js').AnnotationRecord} */ (
 						rec
@@ -836,6 +837,7 @@ export default class VolvelleAnnotations extends Plugin {
 			}
 			const { records } = parseRecfile(text);
 			for (const rec of records.slice(1)) {
+				if (isVouchRecord(rec)) continue; // §11.10 skip rule
 				if (!rec.target2) continue;
 				const target = parseTarget2(rec.target2);
 				if (target.work === workUri) {
