@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- P35 parser compatibility: `lib/recfile.js` parses the two-descriptor sidecar grammar (`parseRecfileSets`), `parseRecfile` skips trailing foreign record sets, and sidecar rewrites re-append a trailing `%rec: Vouch` section verbatim so signed vouch records keep verifying. Annotation loading applies the §11.10 `v-` skip rule.
+
 ## [0.4.2] - 2026-12-30
 
 ### Added
